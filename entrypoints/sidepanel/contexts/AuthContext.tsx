@@ -1,0 +1,1059 @@
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useRef,
+  ReactNode,
+} from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  appStorage,
+  authClient,
+  personaClient,
+  socialAccountResourceReader,
+  browserCookies,
+  browserTabs,
+  extensionCommands,
+  extensionStorage,
+  localStorageService,
+} from "../../sidepanel/application/services/SidepanelServices";
+import type { BrowserCookie, CookieSetDetails, StorageChangeMap } from "../types/BrowserPorts";
+import api from "../infrastructure/api";
+import type { AuthLoginResult } from "../application/services/AuthClient";
+import {
+  getPlatformCookieDomains,
+} from "../../sidepanel/utils/social-cookie-domains";
+import {
+  getSelectedPlatformId,
+  normalizeSameSite,
+  parsePersonaRecord
+} from "../helpers/helpers";
+import type {
+  PlatformId,
+  AuthContextType,
+  LoginResult,
+  NonFacebookPlatform,
+  SocialAccount,
+  User
+} from "../types/types";
+import {
+  extractPersonaProxy,
+  findPersonaSocialAccountProxy,
+  hasExtensionConfigId,
+  resolveEffectiveProxy,
+  findExtensionAccountProxyByPlatform,
+  isActiveProxy,
+} from "../../sidepanel/utils/resolveEffectiveProxy";
+import { decryptCookieString } from "../../sidepanel/utils/cookieCipher";
+import { PLATFORM_URLS } from "../helpers/constants";
+import { useTranslation } from "../helpers/i18n";
+
+const MANUAL_PLATFORM_COOKIES_KEY = "local:manualPlatformCookies";
+const LEGACY_MANUAL_FB_COOKIES_KEY = "local:manualFacebookCookies";
+
+const toCookieDetails = (cookie: any): CookieSetDetails => {
+  const domain = typeof cookie?.domain === "string" ? cookie.domain : "";
+  const path = typeof cookie?.path === "string" ? cookie.path : "/";
+  const urlDomain = domain.startsWith(".") ? domain.substring(1) : domain;
+  const details: CookieSetDetails = {
+    url: `https://${urlDomain}${path}`,
+    name: cookie.name,
+    value: cookie.value,
+    domain,
+    path,
+    secure: cookie.secure,
+    httpOnly: cookie.httpOnly,
+    sameSite: normalizeSameSite(cookie.sameSite),
+  };
+
+  if (!cookie.session && cookie.expirationDate) {
+    details.expirationDate = cookie.expirationDate;
+  }
+
+  return details;
+};
+
+const applyCookieList = async (cookiesRaw: any): Promise<boolean> => {
+  try {
+    const decrypted = decryptCookieString(cookiesRaw);
+    const cookiesData = typeof decrypted === "string" ? JSON.parse(decrypted) : decrypted;
+    if (!Array.isArray(cookiesData) || !cookiesData.length) return false;
+
+    for (const cookie of cookiesData) {
+      await browserCookies.set(toCookieDetails(cookie));
+    }
+    return true;
+  } catch (cookieError) {
+    console.error("[AuthContext] Failed to restore cookies:", cookieError);
+    return false;
+  }
+};
+
+const cookieRemovalUrl = (cookie: BrowserCookie): string => {
+  const host = cookie.domain.startsWith(".")
+    ? cookie.domain.slice(1)
+    : cookie.domain;
+  const path = cookie.path || "/";
+  return `https://${host}${path}`;
+};
+
+const clearCookiesForDomain = async (domain: string): Promise<void> => {
+  try {
+    const cookies = await browserCookies.getAllByDomain(domain);
+    await Promise.all(cookies.map((cookie) => browserCookies.remove(cookieRemovalUrl(cookie), cookie.name)));
+  } catch {
+    // Best-effort cleanup.
+  }
+};
+
+const clearPlatformBrowserCookies = async (platformId: string): Promise<void> => {
+  const domains = getPlatformCookieDomains(platformId);
+  await Promise.all(domains.map((d) => clearCookiesForDomain(d)));
+};
+
+const getLoginModeKey = (platformId: string) => platformId === "facebook" ? "fbLoginMode" : `${platformId}LoginMode`;
+
+const readPlatformLoginMode = async (platformId: string): Promise<{ mode: "auto" | "manual"; account_id?: string }> => {
+  const stored = await appStorage.getItem<{
+    mode?: string;
+    account_id?: string;
+  }>("local:fbLoginMode");
+
+  try {
+    const chromeResult = await extensionStorage.get(getLoginModeKey(platformId));
+    const chromeMode = chromeResult?.[getLoginModeKey(platformId)] as
+      | "auto"
+      | "manual"
+      | undefined;
+    if (chromeMode === "auto" || chromeMode === "manual") {
+      return {
+        mode: chromeMode,
+        account_id: stored?.account_id,
+      };
+    }
+  } catch { }
+
+  if (stored?.mode === "auto" || stored?.mode === "manual") {
+    return {
+      mode: stored.mode,
+      account_id: stored.account_id,
+    };
+  }
+
+  return { mode: "manual" };
+};
+
+const accountsForPlatform = (accounts: SocialAccount[], platformId: string): SocialAccount[] =>
+  accounts.filter((a) => {
+    const p = String(a.platform ?? "").toLowerCase();
+    const normalized = p === "twitter" ? "x" : p;
+    return (
+      normalized === platformId &&
+      String(a.status ?? "active").toLowerCase() === "active"
+    );
+  });
+
+const applyStoredManualSocialCookies = async (stored: unknown): Promise<boolean> => {
+  let parsed = stored;
+  if (typeof stored === "string") {
+    try {
+      parsed = JSON.parse(stored);
+    } catch {
+      return false;
+    }
+  }
+
+  if (Array.isArray(parsed)) {
+    return applyCookieList(parsed);
+  }
+
+  if (parsed && typeof parsed === "object") {
+    let anyApplied = false;
+    for (const value of Object.values(parsed as Record<string, unknown>)) {
+      if (Array.isArray(value) && value.length) {
+        const ok = await applyCookieList(value);
+        if (ok) anyApplied = true;
+      }
+    }
+    return anyApplied;
+  }
+
+  return false;
+};
+
+export const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [facebookAccounts, setFacebookAccounts] = useState<SocialAccount[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [extensionId, setExtensionId] = useState<string | null>(null);
+  const [extensionProxy, setExtensionProxy] = useState<any>(null);
+  // True when the current session was established via apikey (not username/password).
+  // Used to hide the logout button for apikey-managed sessions.
+  const [isApikeySession, setIsApikeySession] = useState(false);
+  // Keep the complete local restore/setup workflow single-flight across
+  // mount, storage notifications and polling (including StrictMode effects).
+  const autoAuthInFlight = useRef<Promise<void> | null>(null);
+  const manualLoginInFlight = useRef(false);
+  const sessionEndInFlight = useRef(false);
+  const recoveryInFlight = useRef(false);
+  const personaSwitchInFlight = useRef(false);
+  const authenticatedRef = useRef(false);
+  const navigate = useNavigate();
+
+  const { t } = useTranslation();
+
+  const setActiveProxy = async (proxy: any) => {
+    setExtensionProxy(proxy);
+    await appStorage.setItem("local:activeProxy", proxy);
+  };
+
+  const readHasExtensionConfig = async (): Promise<boolean> => {
+    const storedUser = await appStorage.getItem<User>("local:user");
+    return hasExtensionConfigId(
+      storedUser?.extension_session?.extension_config_id,
+    );
+  };
+
+  const applyEffectiveProxy = async (opts?: {
+    personaAccountProxy?: unknown;
+    extensionAccountProxy?: unknown;
+    platform?: string;
+  }) => {
+    const useExtensionConfig = await readHasExtensionConfig();
+    const extensionProxy = await appStorage.getItem<any>("local:extensionProxy");
+    const personaProxy = await appStorage.getItem<any>("local:personaProxy");
+
+    let extensionAccountProxy = opts?.extensionAccountProxy;
+    let personaAccountProxy = opts?.personaAccountProxy;
+
+    const fbLoginMode = await appStorage.getItem<{
+      mode?: string;
+      account_id?: string;
+      platform?: string;
+    }>("local:fbLoginMode");
+
+    const activePlatform =
+      opts?.platform ??
+      fbLoginMode?.platform ??
+      (getSelectedPlatformId() as PlatformId | null) ??
+      "facebook";
+
+    if (useExtensionConfig && extensionAccountProxy === undefined) {
+      if (fbLoginMode?.mode === "auto") {
+        const accounts = await readSessionAccounts(false, false).catch(() => []);
+        extensionAccountProxy = findExtensionAccountProxyByPlatform(
+          accounts,
+          activePlatform,
+          fbLoginMode.account_id,
+        );
+      }
+    }
+
+    if (!useExtensionConfig && personaAccountProxy === undefined) {
+      if (fbLoginMode?.mode === "auto") {
+        const accounts = accountsForPlatform(await readSessionAccounts(false, false).catch(() => []), activePlatform);
+        personaAccountProxy = findPersonaSocialAccountProxy(
+          accounts,
+          fbLoginMode.account_id,
+        );
+      }
+    }
+
+    const { effective } = resolveEffectiveProxy({
+      hasExtensionConfig: useExtensionConfig,
+      extensionProxy,
+      extensionAccountProxy: useExtensionConfig
+        ? extensionAccountProxy
+        : undefined,
+      personaProxy: useExtensionConfig ? undefined : personaProxy,
+      personaAccountProxy: useExtensionConfig ? undefined : personaAccountProxy,
+    });
+    await setActiveProxy(effective);
+    await extensionCommands.setProxy(effective, personaSwitchInFlight.current);
+  };
+
+  // R3.2: Background owns both source resolution and catalog persistence.
+  const readSessionAccounts = async (refresh = false, updateState = true): Promise<SocialAccount[]> => {
+    try {
+      const accounts = await socialAccountResourceReader.read(refresh);
+      if (updateState) setFacebookAccounts(accountsForPlatform(accounts, "facebook"));
+      return accounts;
+    } catch (error) {
+      if (updateState) setFacebookAccounts([]);
+      throw error;
+    }
+  };
+
+  const reapplyPlatformLoginAfterPersonaSwitch = async (accounts: SocialAccount[]) => {
+    if (localStorageService.getItem("fbLoginModeSelected") !== "1") return;
+    const platformId = (getSelectedPlatformId() as PlatformId | null) ?? "facebook";
+    const loginMode = await readPlatformLoginMode(platformId);
+    const platformAccounts = accountsForPlatform(accounts, platformId);
+
+    if (loginMode.mode === "auto") {
+      const useExtensionConfig = await readHasExtensionConfig();
+      const autoAccount =
+        platformAccounts.find((a) => a.account_id === loginMode.account_id) ??
+        platformAccounts[0];
+
+      if (!autoAccount?.cookies) {
+        throw new Error("No assigned account cookies for selected platform");
+      }
+
+      let personaAccountProxy: unknown;
+      if (useExtensionConfig) {
+        const allSocialAccounts = accounts;
+        personaAccountProxy = findExtensionAccountProxyByPlatform(
+          allSocialAccounts,
+          platformId,
+          autoAccount.account_id,
+        );
+        await applyEffectiveProxy({
+          extensionAccountProxy: personaAccountProxy,
+        });
+      } else {
+        personaAccountProxy = findPersonaSocialAccountProxy(
+          platformAccounts,
+          autoAccount.account_id,
+        );
+        await applyEffectiveProxy({ personaAccountProxy });
+      }
+
+      await appStorage.setItem("local:fbLoginMode", {
+        mode: "auto" as const,
+        account_id: autoAccount.account_id,
+      });
+      try {
+        await extensionStorage.set({
+          [getLoginModeKey(platformId)]: "auto",
+        });
+      } catch { }
+
+      await clearPlatformBrowserCookies(platformId);
+      if (!(await applyCookieList(autoAccount.cookies))) throw new Error("Persona cookie application failed");
+      return;
+    }
+
+    await clearPlatformBrowserCookies(platformId);
+    try {
+      await appStorage.removeItem(MANUAL_PLATFORM_COOKIES_KEY);
+      await appStorage.removeItem(LEGACY_MANUAL_FB_COOKIES_KEY);
+    } catch (err) {
+      console.warn("[AuthContext] Failed to clear manual cookie backup:", err);
+    }
+
+    await appStorage.setItem("local:fbLoginMode", { mode: "manual" });
+    try {
+      await extensionStorage.set({
+        [getLoginModeKey(platformId)]: "manual",
+      });
+    } catch { }
+  };
+
+  const getPersonaId = (persona: unknown): string | undefined => {
+    if (!persona || typeof persona !== "object") return undefined;
+    const id = (persona as { id?: unknown }).id;
+    if (id === null || id === undefined) return undefined;
+    const s = String(id).trim();
+    return s.length > 0 ? s : undefined;
+  };
+
+  // Document-local mirrors remain until route/platform callers migrate.
+  const mirrorPersonaSelection = (persona: unknown, personaId: string) => {
+    localStorageService.setItem("selectedPersonaId", personaId);
+    localStorageService.setItem("selectedPersona", JSON.stringify(persona));
+    window.dispatchEvent(new Event("localStorageSync"));
+  };
+
+  const clearPersonaMirror = () => {
+    localStorageService.removeItem("selectedPersonaId");
+    localStorageService.removeItem("selectedPersona");
+    window.dispatchEvent(new Event("localStorageSync"));
+  };
+
+  // Transitional raw detail fetch for existing resource setup (R2.3/R3/R4).
+  const loadSelectedPersona = async (personaId: string) => {
+    const persona = parsePersonaRecord(await api.persona.getPersonaById(personaId));
+    if (!persona || getPersonaId(persona) !== personaId) throw new Error("Invalid persona details");
+    return persona;
+  };
+
+  const resolvePersonaProxy = async (
+    persona: unknown,
+    personaId: string,
+    { skipIfCached = false }: { skipIfCached?: boolean } = {},
+  ): Promise<Record<string, unknown>> => {
+    // First try extracting proxy embedded in the persona object
+    const embedded = extractPersonaProxy(persona);
+    if (isActiveProxy(embedded)) return embedded;
+
+    if (skipIfCached) {
+      const cached =
+        await appStorage.getItem<Record<string, unknown>>("local:personaProxy");
+      if (
+        cached &&
+        typeof cached === "object" &&
+        Object.keys(cached).length > 0
+      ) {
+        console.log(
+          "[AuthContext] resolvePersonaProxy: using cached proxy, skipping API",
+        );
+        return cached;
+      }
+    }
+
+    // Persona has no proxy — fetch from API
+    try {
+      const list = await api.proxy.getProxiesByPersona(personaId);
+      if (Array.isArray(list)) {
+        const active = list.find((p: any) => p.active && p.status === "live");
+        const first = active ?? list[0];
+        if (first && typeof first === "object") {
+          return {
+            ...first,
+            username: first.username || undefined,
+            password: first.password || undefined,
+          };
+        }
+      }
+    } catch (err) {
+      console.warn(
+        "[AuthContext] getProxies failed for persona",
+        personaId,
+        err,
+      );
+    }
+    return {};
+  };
+
+  const ensureDefaultPersonaForExtensionConfig = async (): Promise<void> => {
+    try {
+      const selected = await personaClient.ensureDefault();
+      const id = selected.selectedPersonaId;
+      if (!id) throw new Error("Default persona activation not acknowledged");
+      mirrorPersonaSelection(await loadSelectedPersona(id), id);
+    } catch {
+      clearPersonaMirror();
+      console.warn("[AuthContext] Default persona activation failed");
+    }
+  };
+
+  const applyPersonaSession = async (
+    persona: unknown,
+    options?: {
+      applyAutoCookies?: boolean;
+      reapplyPlatformLogin?: boolean;
+    },
+  ) => {
+    const useExtensionConfig = await readHasExtensionConfig();
+    if (useExtensionConfig) return;
+
+    const personaId = getPersonaId(persona);
+    const personaProxy = personaId
+      ? await resolvePersonaProxy(persona, personaId)
+      : extractPersonaProxy(persona);
+
+    await appStorage.setItem("local:personaProxy", personaProxy);
+    const accounts = await readSessionAccounts(true);
+
+    const platformId = (getSelectedPlatformId() as PlatformId | null) ?? "facebook";
+    const loginMode = await readPlatformLoginMode(platformId);
+    const platformAccounts = accountsForPlatform(accounts, platformId);
+
+    let personaAccountProxy: unknown;
+    if (loginMode.mode === "auto") {
+      personaAccountProxy = findPersonaSocialAccountProxy(
+        platformAccounts,
+        loginMode.account_id,
+      );
+    }
+    await applyEffectiveProxy({ personaAccountProxy });
+
+    if (options?.reapplyPlatformLogin) {
+      await reapplyPlatformLoginAfterPersonaSwitch(accounts);
+    } else {
+      const shouldApplyCookies =
+        options?.applyAutoCookies === true &&
+        loginMode.mode === "auto" &&
+        localStorageService.getItem("fbLoginModeSelected") === "1";
+
+      if (shouldApplyCookies && platformAccounts.length > 0) {
+        const account =
+          platformAccounts.find((a) => a.account_id === loginMode.account_id) ??
+          platformAccounts[0];
+        if (account?.cookies) {
+          await appStorage.setItem("local:fbLoginMode", {
+            mode: "auto" as const,
+            account_id: account.account_id,
+          });
+          await applyCookieList(account.cookies);
+        }
+      }
+    }
+  };
+
+  const persistAndApplyPersonaProxy = async (persona: unknown) => {
+    await applyPersonaSession(persona, { applyAutoCookies: false });
+  };
+
+  const applyPersonaOnSelect = async (persona: unknown) => {
+    const id = getPersonaId(persona);
+    if (!id) throw new Error("Invalid persona ID");
+    await personaClient.activate(id);
+    const resolved = await loadSelectedPersona(id);
+    if (!(await readHasExtensionConfig())) {
+      await applyPersonaSession(resolved, { applyAutoCookies: false });
+    }
+    mirrorPersonaSelection(resolved, id);
+  };
+
+  const switchPersona = async (personaId: string): Promise<{ success: boolean; error?: string }> => {
+    if (personaSwitchInFlight.current || sessionEndInFlight.current || recoveryInFlight.current ||
+        autoAuthInFlight.current || manualLoginInFlight.current) {
+      return { success: false, error: "Another session operation is running" };
+    }
+    personaSwitchInFlight.current = true;
+    try {
+      const current = await personaClient.getState();
+      const id = personaId.trim();
+      const selection = await personaClient.switch(id, current.revision);
+      if (!selection.resourceSetupPending) return { success: true };
+
+      // Transitional resource application: R3/R4 own migration of these ports.
+      setFacebookAccounts([]);
+      setExtensionProxy(null);
+      const persona = await loadSelectedPersona(id);
+      mirrorPersonaSelection(persona, id);
+      await applyPersonaSession(persona, { reapplyPlatformLogin: true });
+      const storedUser = await appStorage.getItem<User>("local:user");
+      await extensionCommands.initializeAfterLogin(storedUser?.extension_session, {}, true);
+      await personaClient.completeSwitchResources(id, selection.revision);
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : "Persona switch failed" };
+    } finally {
+      personaSwitchInFlight.current = false;
+    }
+  };
+
+  const hasExtensionConfig = hasExtensionConfigId(user?.extension_session?.extension_config_id);
+  const canSwitchPersona = !hasExtensionConfig;
+
+  const restoreSelectedPersonaResources = async (updateState = false) => {
+    try {
+      const selection = await personaClient.getState();
+      const personaId = selection.selectedPersonaId;
+      if (!personaId || selection.status !== "active") { clearPersonaMirror(); if (updateState && !(await readHasExtensionConfig())) setFacebookAccounts([]); return; }
+      if (selection.resourceSetupPending) { setError("Persona resource setup is pending. Open Switch Persona to resume."); return; }
+      const persona = await loadSelectedPersona(personaId);
+      mirrorPersonaSelection(persona, personaId);
+      const personaProxy = personaId
+        ? await resolvePersonaProxy(persona, personaId, { skipIfCached: true })
+        : extractPersonaProxy(persona);
+
+      await appStorage.setItem("local:personaProxy", personaProxy);
+      if (!(await readHasExtensionConfig())) await readSessionAccounts(false, updateState);
+    } catch {
+      if (updateState) setFacebookAccounts([]);
+    }
+  };
+
+  const resolveAccountProxy = async (): Promise<{
+    personaAccountProxy?: unknown;
+    extensionAccountProxy?: unknown;
+  }> => {
+    const fbLoginMode = await appStorage.getItem<{
+      mode?: string;
+      account_id?: string;
+      platform?: string;
+    }>("local:fbLoginMode");
+
+    if (fbLoginMode?.mode !== "auto") return {};
+
+    const useExtensionConfig = await readHasExtensionConfig();
+    const accounts = await readSessionAccounts(false, false).catch(() => []);
+
+    if (!accounts.length) return {};
+
+    const activePlatform =
+      fbLoginMode?.platform ??
+      (getSelectedPlatformId() as PlatformId | null) ??
+      "facebook";
+
+    if (useExtensionConfig) {
+      return {
+        extensionAccountProxy: findExtensionAccountProxyByPlatform(
+          accounts,
+          activePlatform,
+          fbLoginMode.account_id,
+        ),
+      };
+    }
+
+    return {
+      personaAccountProxy: findPersonaSocialAccountProxy(
+        accountsForPlatform(accounts, activePlatform),
+        fbLoginMode.account_id,
+      ),
+    };
+  };
+
+  const applyConfigProxyAndManualCookieSnapshot = async () => {
+    await restoreSelectedPersonaResources(false);
+
+    const accountProxyOpts = await resolveAccountProxy();
+    await applyEffectiveProxy(accountProxyOpts);
+
+    const manualNew = await appStorage.getItem<any>(MANUAL_PLATFORM_COOKIES_KEY);
+    const manualLegacy = manualNew
+      ? null
+      : await appStorage.getItem<any>(LEGACY_MANUAL_FB_COOKIES_KEY);
+    const manualCookies = manualNew ?? manualLegacy;
+    if (!manualCookies) return;
+
+    const applied = await applyStoredManualSocialCookies(manualCookies);
+    if (applied) {
+      try {
+        await appStorage.removeItem(MANUAL_PLATFORM_COOKIES_KEY);
+        await appStorage.removeItem(LEGACY_MANUAL_FB_COOKIES_KEY);
+      } catch (err) {
+        console.warn("[AuthContext] Failed to clear manual cookies:", err);
+      }
+    }
+  };
+
+  const resumeSocialPlatformAfterRelogin = async (platform: NonFacebookPlatform) => {
+    await applyConfigProxyAndManualCookieSnapshot();
+    await browserTabs.createTab(PLATFORM_URLS[platform], true);
+  };
+
+  useEffect(() => {
+    const handleAuthExpiredEvent = () => {
+      // A 401 from an in-progress sign-in is not an existing-session expiry.
+      if (!authenticatedRef.current || autoAuthInFlight.current || manualLoginInFlight.current || sessionEndInFlight.current || recoveryInFlight.current || personaSwitchInFlight.current) return;
+      void handleSessionExpired();
+    };
+
+    // Listen for same-page dispatched event (from popup's own API calls)
+    window.addEventListener("AUTH_EXPIRED", handleAuthExpiredEvent);
+    // Listen for cross-context messages (from background/content scripts)
+    const messageListener = (message: any) => {
+      if (message.type === "AUTH_STATE_CHANGED" && message.reason === "recovery") {
+        void reconcileRecoveredState(message.success === true);
+      } else if (message.type === "AUTH_EXPIRED") {
+        handleAuthExpiredEvent();
+      }
+    };
+    const unsubscribeRuntime = extensionCommands.subscribe(messageListener);
+
+    return () => {
+      window.removeEventListener("AUTH_EXPIRED", handleAuthExpiredEvent);
+      unsubscribeRuntime();
+    };
+  }, []);
+
+  const loginWithMode = async (mode: "auto" | "manual", platform?: string): Promise<LoginResult> => {
+    const selectedPlatform = platform ?? "facebook";
+    const fbLoginModeData: {
+      mode: "auto" | "manual";
+      account_id?: string;
+      platform?: string;
+    } = { mode, platform: selectedPlatform };
+    await appStorage.setItem("local:fbLoginMode", fbLoginModeData);
+
+    const platformUrl = PLATFORM_URLS[selectedPlatform] ?? PLATFORM_URLS.facebook;
+    const useExtensionConfig = await readHasExtensionConfig();
+
+    if (mode === "auto") {
+      let restoredAccounts: SocialAccount[];
+      try {
+        restoredAccounts = accountsForPlatform(await readSessionAccounts(true), selectedPlatform);
+      } catch {
+        return { success: false, reason: "unknown" };
+      }
+      if (!restoredAccounts.length) {
+        return { success: false, reason: "no_accounts" };
+      }
+
+      const autoAccount = restoredAccounts.find((a) => a.account_id === fbLoginModeData.account_id) ?? restoredAccounts[0];
+
+      if (useExtensionConfig) {
+        const accountProxy = findExtensionAccountProxyByPlatform(
+          restoredAccounts,
+          selectedPlatform,
+          autoAccount.account_id,
+        );
+
+        await applyEffectiveProxy({ extensionAccountProxy: accountProxy });
+      } else {
+        await applyEffectiveProxy({
+          personaAccountProxy: findPersonaSocialAccountProxy(
+            restoredAccounts,
+            autoAccount.account_id,
+          ),
+        });
+      }
+
+      if (!autoAccount?.cookies) {
+        return { success: false, reason: "no_cookies" };
+      }
+
+      fbLoginModeData.account_id = autoAccount.account_id;
+      await appStorage.setItem("local:fbLoginMode", fbLoginModeData);
+
+      const applied = await applyCookieList(autoAccount.cookies);
+      if (!applied) {
+        return { success: false, reason: "cookies_invalid" };
+      }
+
+      await browserTabs.createTab(platformUrl, true);
+      return { success: true };
+    }
+
+    await applyConfigProxyAndManualCookieSnapshot();
+    await browserTabs.createTab(platformUrl, true);
+    return { success: true };
+  };
+
+  useEffect(() => {
+    setExtensionId(extensionCommands.getExtensionId());
+    void checkAuthAndRestore(true);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const onStorageChanged = (changes: StorageChangeMap, area: string) => {
+      if (!mounted) return;
+      if (area !== "local") return;
+      if (!user) return;
+
+      if (changes.activeProxy) {
+        setExtensionProxy(changes.activeProxy.newValue ?? null);
+        return;
+      }
+
+      if (changes.extensionProxy) {
+        const next = changes.extensionProxy.newValue ?? null;
+        setExtensionProxy((prev: any) => {
+          if (
+            prev &&
+            typeof prev === "object" &&
+            Object.keys(prev).length > 0
+          ) {
+            return prev;
+          }
+          return next;
+        });
+      }
+    };
+
+    const unsubscribeStorage = extensionStorage.subscribe(onStorageChanged);
+
+    return () => {
+      mounted = false;
+      unsubscribeStorage();
+    };
+  }, [user]);
+
+  // The UI only signals a possible authentication-state change. Background
+  // reads the injected API key and decides whether sign-in is necessary.
+  useEffect(() => {
+    if (user) return;
+    const requestAutoLogin = () => { void checkAuthAndRestore(); };
+    const unsubscribe = extensionStorage.subscribe((changes, area) => {
+      if (area === "local" && Object.prototype.hasOwnProperty.call(changes, "apikey")) {
+        requestAutoLogin();
+      }
+    });
+    const intervalId = setInterval(requestAutoLogin, 5000);
+    return () => {
+      unsubscribe();
+      clearInterval(intervalId);
+    };
+  }, [user]);
+
+  // Background authenticates, normalizes and persists the session.
+  // Persona, platform and proxy orchestration remain here until their migration.
+  const applyAuthenticatedSession = async (result: AuthLoginResult): Promise<boolean> => {
+    const { user: newUser, isApikeySession: apiKeySession, extensionConfig: extensionConfigInfo, configurationUnavailable } = result;
+    authenticatedRef.current = true;
+    setUser(newUser);
+    setIsApikeySession(apiKeySession);
+    const useExtensionConfig = hasExtensionConfigId(newUser.extension_session?.extension_config_id);
+
+    try {
+      if (useExtensionConfig) {
+        if (configurationUnavailable) throw new Error("Extension configuration unavailable");
+        await appStorage.setItem("local:extensionProxy", extensionConfigInfo?.proxy || {});
+
+        const allSocialAccounts = await readSessionAccounts(true);
+
+        await ensureDefaultPersonaForExtensionConfig();
+        // Notify AppRoutes so it picks up the newly-set selectedPersonaId
+        // (ensureDefaultPersonaForExtensionConfig persists the selected persona in
+        // the same tab, which doesn't fire the 'storage' event).
+        window.dispatchEvent(new Event("localStorageSync"));
+        await extensionCommands.initializeAfterLogin(
+          newUser.extension_session,
+          {
+            extension_config: extensionConfigInfo || {},
+            extension_proxy: extensionConfigInfo?.proxy || {},
+            all_social_accounts: allSocialAccounts,
+          },
+        );
+      } else {
+        await restoreSelectedPersonaResources(true);
+        await extensionCommands.initializeAfterLogin(newUser.extension_session);
+      }
+      await extensionCommands.startPeriodicCheck();
+    } catch (err) {
+      console.error("[AuthContext] Failed to initialize extension:", err);
+    }
+
+    await restoreSelectedPersonaResources(true);
+    const accountProxyOpts = await resolveAccountProxy();
+    await applyEffectiveProxy(accountProxyOpts);
+    return true;
+  };
+
+  const restoreExistingSession = async (storedUser: User, storedIsApikeySession: boolean) => {
+    // Restore existing session (user previously logged in)
+    authenticatedRef.current = true;
+    setUser(storedUser);
+    // Restore the apikey-session flag so the logout button stays hidden.
+    setIsApikeySession(storedIsApikeySession === true);
+
+    if (hasExtensionConfigId(storedUser.extension_session?.extension_config_id)) {
+      await ensureDefaultPersonaForExtensionConfig();
+      // Sync React state in AppRoutes after persona ID may have been set
+      window.dispatchEvent(new Event("localStorageSync"));
+    }
+
+    if (hasExtensionConfigId(storedUser.extension_session?.extension_config_id)) {
+      await readSessionAccounts(false).catch(() => undefined);
+    }
+
+    await restoreSelectedPersonaResources(true);
+
+    const storedActiveProxy = await appStorage.getItem<any>("local:activeProxy");
+    if (storedActiveProxy) {
+      setExtensionProxy(storedActiveProxy);
+    } else {
+      const storedProxy = await appStorage.getItem<any>("local:extensionProxy");
+      if (storedProxy) setExtensionProxy(storedProxy);
+    }
+
+    const accountProxyOpts = await resolveAccountProxy();
+    await applyEffectiveProxy(accountProxyOpts);
+
+    if (storedUser.extension_session) {
+      try {
+        await extensionCommands.initializeAfterLogin(storedUser.extension_session);
+      } catch (err) {
+        console.error("[AuthContext] Failed to sync settings:", err);
+      }
+    }
+
+  };
+
+  const checkAuthAndRestore = (initial = false): Promise<void> => {
+    if (autoAuthInFlight.current) return autoAuthInFlight.current;
+    if (authenticatedRef.current || manualLoginInFlight.current || sessionEndInFlight.current || recoveryInFlight.current || personaSwitchInFlight.current) {
+      if (initial) setLoading(false);
+      return Promise.resolve();
+    }
+
+    const run = async () => {
+      try {
+        const result = await authClient.autoLogin(extensionCommands.getExtensionId());
+        switch (result.status) {
+          case "authenticated":
+            await applyAuthenticatedSession(result.session);
+            break;
+          case "restored":
+            await restoreExistingSession(result.user, result.isApikeySession);
+            break;
+          case "anonymous":
+            setFacebookAccounts([]);
+            setExtensionProxy(null);
+            break;
+          default:
+            throw new Error("Invalid automatic authentication response");
+        }
+      } catch {
+        // Keep the login form available. A later storage event or poll can
+        // request reconciliation; never send credentials from this flow.
+        if (initial) console.warn("[AuthContext] Initial authentication check failed");
+      } finally {
+        if (initial) setLoading(false);
+      }
+    };
+    const pending = run().finally(() => {
+      if (autoAuthInFlight.current === pending) autoAuthInFlight.current = null;
+    });
+    autoAuthInFlight.current = pending;
+    return pending;
+  };
+
+  // Manual sign-in cannot overlap a Sidepanel auto-login/setup workflow.
+  const login = async (username: string, password: string): Promise<boolean> => {
+    if (autoAuthInFlight.current || manualLoginInFlight.current || sessionEndInFlight.current || recoveryInFlight.current || personaSwitchInFlight.current) {
+      setError("Authentication in progress. Please try again.");
+      return false;
+    }
+    manualLoginInFlight.current = true;
+    setError(null);
+    try {
+      if (username && password) {
+        const loginResponse = await authClient.login(
+          username,
+          password,
+          extensionId || extensionCommands.getExtensionId(),
+        );
+        return await applyAuthenticatedSession(loginResponse);
+      } else {
+        setError("Username and password are required");
+        return false;
+      }
+    } catch (e: any) {
+      setError(e?.message || "Login failed");
+      return false;
+    } finally {
+      manualLoginInFlight.current = false;
+    }
+  };
+
+  const resetSignedOutUi = () => {
+    // These keys live in document-local storage, not extension storage.
+    localStorageService.removeItem("fbLoginModeSelected");
+    localStorageService.removeItem("selectedPersonaId");
+    localStorageService.removeItem("selectedPersona");
+    authenticatedRef.current = false;
+    setUser(null);
+    setIsApikeySession(false);
+    setFacebookAccounts([]);
+    setExtensionProxy(null);
+  };
+
+  const endAuthenticationSession = async (mode: "logout" | "restart"): Promise<void> => {
+    if (sessionEndInFlight.current || recoveryInFlight.current || personaSwitchInFlight.current) return;
+    if (autoAuthInFlight.current || manualLoginInFlight.current) {
+      setError("Authentication in progress. Please try again.");
+      return;
+    }
+
+    sessionEndInFlight.current = true;
+    setError(null);
+    try {
+      const id = extensionCommands.getExtensionId();
+      const result = mode === "logout"
+        ? await authClient.logout(id)
+        : await authClient.restart(id);
+      // Only clear React/UI state after the Background acknowledges cleanup.
+      resetSignedOutUi();
+      if (result.signoutConfirmed === false) {
+        console.warn("[AuthContext] Local logout completed; remote signout not confirmed");
+      }
+    } catch (e: any) {
+      setError(e?.message || t(mode === "logout" ? "logoutFailed" : "restartFailed"));
+    } finally {
+      sessionEndInFlight.current = false;
+    }
+  };
+
+  const logout = () => endAuthenticationSession("logout");
+
+  // Background has already performed recovery. Read its authoritative state;
+  // never issue a second sign-in in response to a completion notification.
+  const reconcileRecoveredState = async (success: boolean) => {
+    if (recoveryInFlight.current || sessionEndInFlight.current ||
+        autoAuthInFlight.current || manualLoginInFlight.current) return;
+    recoveryInFlight.current = true;
+    try {
+      const state = await authClient.getState();
+      if (!state.user) {
+        resetSignedOutUi();
+        navigate("/login");
+      } else {
+        authenticatedRef.current = true;
+        setUser(state.user);
+        setIsApikeySession(state.isApikeySession);
+      }
+      if (!success) setError("Session recovery failed. Please try again.");
+    } catch {
+      setError("Unable to synchronize authentication state.");
+    } finally {
+      recoveryInFlight.current = false;
+    }
+  };
+
+  const handleSessionExpired = async () => {
+    if (!authenticatedRef.current || recoveryInFlight.current || sessionEndInFlight.current ||
+        autoAuthInFlight.current || manualLoginInFlight.current) return;
+
+    recoveryInFlight.current = true;
+    try {
+      // Only the UI-owned selection flag crosses the boundary; credentials do not.
+      const allowLegacyCredentials = Boolean(localStorageService.getItem("fbLoginModeSelected"));
+      const result = await authClient.recoverSession(
+        extensionCommands.getExtensionId(), allowLegacyCredentials,
+      );
+      if (result.status === "recovered") {
+        await applyAuthenticatedSession(result.session);
+      } else {
+        resetSignedOutUi();
+        navigate("/login");
+      }
+    } catch {
+      setError("Session recovery failed. Please try again.");
+    } finally {
+      recoveryInFlight.current = false;
+    }
+  };
+
+  const restart = () => endAuthenticationSession("restart");
+
+  const clearError = () => setError(null);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        facebookAccounts,
+        extensionProxy,
+        loading,
+        login,
+        loginWithMode,
+        resumeSocialPlatformAfterRelogin,
+        logout,
+        restart,
+        applyEffectiveProxy,
+        persistAndApplyPersonaProxy,
+        applyPersonaOnSelect,
+        hasExtensionConfig,
+        canSwitchPersona,
+        switchPersona,
+        isAuthenticated: !!user,
+        isApikeySession,
+        error,
+        clearError,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return context;
+}
