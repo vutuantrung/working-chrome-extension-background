@@ -1,7 +1,7 @@
 import { bgState } from "../../state";
-import { Task } from "../../types/types";
+import type { Activity, Task } from "../../types/types";
 import { Constants, DefaultValues, State } from "../../utils/constants";
-import { generateTaskFromActivity, isTimePassed, isValidArrayAct } from "../../utils/tools";
+import { generateTaskFromActivity, isTimePassed } from "../../utils/tools";
 import { ApplicationServices } from "../../application-services";
 import { publishTiktokCachedData } from "../../dataPublishers/publishTiktokCachedData";
 import { publishFacebookCachedData } from "../../dataPublishers/publishFacebookCachedData";
@@ -78,13 +78,13 @@ async function alarmsOnAlarmHandlerInternal(
       console.log(new Date().toLocaleTimeString(), "Performing periodic check.. .", bgState.__periodicServerCheckCount++);
 
       // [LOCAL] API reporter
-      let scheduledActivities = null;
+      let scheduledActivities: Activity[] = [];
       const actArr = await applicationServices.schedule?.fetchScheduledActivities(storageUser || DefaultValues.SETTINGS_DATA);
 
       // Priority: EXTERNAL > LOCAL > CACHED > DEFAULT
-      if (isValidArrayAct(actArr)) {
+      if (Array.isArray(actArr) && actArr.length > 0) {
         scheduledActivities = actArr;
-      } else if (isValidArrayAct(storageActivities)) {
+      } else if (Array.isArray(storageActivities) && storageActivities.length > 0) {
         scheduledActivities = storageActivities;
       } else {
         scheduledActivities = DefaultValues.SCHEDULED_TASK_DATA;

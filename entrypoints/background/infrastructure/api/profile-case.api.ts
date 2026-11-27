@@ -1,7 +1,6 @@
 import { AxiosInstance } from "axios";
 import { dataUrlToBlob } from "../../utils/tools";
 
-// side pannel
 export const getProfileCases = async (
     http: AxiosInstance,
     filter?: any
@@ -14,7 +13,6 @@ export const getProfileCases = async (
     return response.data;
 }
 
-// side pannel
 export const createProfileCase = async (
     http: AxiosInstance,
     profileCase: { name: string; platform: string; profile_url: string; origin_url: string; description: string },
@@ -40,7 +38,6 @@ export const createProfileCase = async (
     return response.data;
 }
 
-// side pannel
 export const patchCaseInfo = async (
     http: AxiosInstance,
     profileCaseId: string,
@@ -56,7 +53,6 @@ export const patchCaseInfo = async (
     return response.data;
 }
 
-// side pannel
 export const postCaseImages = async (
     http: AxiosInstance,
     profileCaseId: string,
@@ -74,5 +70,5 @@ export const postCaseImages = async (
 
     await http.post(`/profile-cases/${profileCaseId}/images`, form);
 
-    return true;
+    return { success: true, data: null };
 }

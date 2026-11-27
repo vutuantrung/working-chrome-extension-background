@@ -1,14 +1,16 @@
-import { User } from "@/entrypoints/sidepanel/types/types";
+import type { User } from "../types/types";
 import { Activity } from "../types/types";
 import { parseDelayAndPeriodInMinutes } from "../utils/tools";
 import { AlarmService } from "./alarm.services";
 import { StorageService } from "./storage.services";
+import { HttpService } from "./http.services";
 import api from "../infrastructure/api";
 
 export class ScheduleService {
   constructor(
     private storageService: StorageService,
-    private alarmService: AlarmService
+    private alarmService: AlarmService,
+    private httpService: HttpService,
   ) { }
 
   async handleUpdateScheduleActivities(scheduledActivities: Activity[]): Promise<void> {
@@ -81,12 +83,13 @@ export class ScheduleService {
     });
   }
 
-  async fetchScheduledActivities(settings: User): Promise<Activity[] | any> {
+  async fetchScheduledActivities(settings: User): Promise<Activity[]> {
     try {
       const { extension_session } = settings;
-      if (!extension_session?.extension_config_id) return;
+      if (!extension_session?.extension_config_id) return [];
 
       const fetchReq = await api.extensionUser.getExtensionConfigInfo(
+        this.httpService.getHttpInstance(),
         extension_session.extension_config_id,
         {
           include: [{ relation: "extension_activities" }],
@@ -101,8 +104,7 @@ export class ScheduleService {
           : typeof jsonData,
       );
 
-      const data = jsonData ? jsonData : [];
-      return data;
+      return Array.isArray(jsonData) ? jsonData : [];
     } catch (error: any) {
       console.error(
         "[fetchScheduledActivities] Exception:",

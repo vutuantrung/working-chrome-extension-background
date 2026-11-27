@@ -109,11 +109,12 @@ export async function createApplicationServices(currentBrowser: "chrome" | "fire
         applicationTabApi
     );
 
+    applicationHttpService = new HttpService(applicationRuntimeService);
     applicationScheduleService = new ScheduleService(
         applicationStorageService,
-        applicationAlarmService
+        applicationAlarmService,
+        applicationHttpService,
     );
-    applicationHttpService = new HttpService(applicationRuntimeService);
     applicationSyncService = new SyncService(
         applicationStorageService,
         applicationProxyService,

@@ -70,12 +70,60 @@ test("creates and removes genuine Chrome alarms", async () => {
 });
 
 test("can interact with tabs without opening the Side Panel", async () => {
+  const extensionUrl = `chrome-extension://${new URL(worker.url()).hostname}/sender.html`;
   const opened = await worker.evaluate(async () => {
-    const tab = await chrome.tabs.create({ url: "about:blank", active: false });
-    const found = await chrome.tabs.get(tab.id);
-    await chrome.tabs.remove(tab.id);
-    return { id: found.id, url: found.url };
+    const expectedUrl = chrome.runtime.getURL("sender.html");
+    let createdTabId: number | undefined;
+    let removeUpdateListener = () => {};
+    const loadedTab = new Promise<chrome.tabs.Tab>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        removeUpdateListener();
+        reject(new Error("Chrome tab did not finish loading"));
+      }, 5_000);
+      const listener = (tabId: number, changeInfo: chrome.tabs.OnUpdatedInfo, tab: chrome.tabs.Tab) => {
+        if (tabId === createdTabId && changeInfo.status === "complete" && tab.url === expectedUrl) {
+          clearTimeout(timeout);
+          removeUpdateListener();
+          resolve(tab);
+        }
+      };
+      chrome.tabs.onUpdated.addListener(listener);
+      removeUpdateListener = () => chrome.tabs.onUpdated.removeListener(listener);
+    });
+    const tabId = await new Promise<number>((resolve, reject) => {
+      chrome.tabs.create({ url: expectedUrl, active: false }, (tab) => {
+        const error = chrome.runtime.lastError;
+        if (error) {
+          reject(new Error(error.message));
+          return;
+        }
+        if (typeof tab?.id !== "number") {
+          removeUpdateListener();
+          reject(new Error("Chrome did not return a tab ID"));
+          return;
+        }
+        resolve(tab.id);
+      });
+    });
+    createdTabId = tabId;
+    const loaded = await loadedTab;
+    const found = await new Promise<chrome.tabs.Tab>((resolve, reject) => {
+      chrome.tabs.get(tabId, (tab) => {
+        const error = chrome.runtime.lastError;
+        if (error) reject(new Error(error.message));
+        else resolve(tab);
+      });
+    });
+    await new Promise<void>((resolve, reject) => {
+      chrome.tabs.remove(tabId, () => {
+        const error = chrome.runtime.lastError;
+        if (error) reject(new Error(error.message));
+        else resolve();
+      });
+    });
+    return { id: found.id, url: found.url, loadedUrl: loaded.url };
   });
   expect(opened.id).toEqual(expect.any(Number));
-  expect(opened.url).toBe("about:blank");
+  expect(opened.url).toBe(extensionUrl);
+  expect(opened.loadedUrl).toBe(extensionUrl);
 });
