@@ -1,6 +1,6 @@
 import "../../assets/css/pages/PersonaPage.css";
 import React, { useEffect, useState } from "react";
-import { personaClient } from "../../application/services/SidepanelServices";
+import { useApplicationServices } from "../../contexts/ApplicationServicesContext";
 import { useAuth } from "../../contexts/AuthContext";
 import type { ViewState } from "../../types/types";
 import type { PersonaSummary } from "../../types/PersonaContracts";
@@ -14,6 +14,7 @@ interface SwitchPersonaProps {
 }
 
 const SwitchPersona: React.FC<SwitchPersonaProps> = ({ onSwitched }) => {
+  const { personaClient } = useApplicationServices();
   const { t } = useTranslation();
   const { user, canSwitchPersona, switchPersona } = useAuth();
 

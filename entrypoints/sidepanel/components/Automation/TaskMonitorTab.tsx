@@ -7,12 +7,10 @@ import { DEFAULT_SCROLLING_URL, TASK_STATES } from "../../helpers/constants";
 import { Task } from "../../types/types";
 import TaskPriorityBadge from "./TaskPriorityBadge";
 import TaskStatusBadge from "./TaskStatusBadge";
-import {
-  extensionCommands,
-  extensionStorage,
-} from "../../application/services/SidepanelServices";
+import { useApplicationServices } from "../../contexts/ApplicationServicesContext";
 
 function TaskMonitorTab() {
+  const { extensionCommands, extensionStorage } = useApplicationServices();
   const { t } = useTranslation();
   const [taskList, setTaskList] = useState<Task[]>([]);
   const [expandedTasks, setExpandedTasks] = useState<Set<string>>(new Set());

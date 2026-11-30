@@ -1,4 +1,4 @@
-import { externalServiceClient } from "../../application/services/SidepanelServices";
+import type { ExternalServiceClient } from "../../application/services/ExternalServiceClient";
 
 export interface UpdateExtensionSessionPayload {
   schedule_start_time: string;
@@ -6,23 +6,17 @@ export interface UpdateExtensionSessionPayload {
   automation?: boolean;
 }
 
-export const loginApi = (username: string, password: string, extensionId: string) =>
-  externalServiceClient.request("login", { username, password, extensionId });
-
-export const loginWithApikeyApi = (apiKey: string, extensionId: string) =>
-  externalServiceClient.request("loginByApiKey", { apiKey, extensionId });
-
-export const logoutApi = (extensionId: string) =>
-  externalServiceClient.request("logout", { extensionId });
-
-export const updateExtensionSession = (extensionId: string, payload: UpdateExtensionSessionPayload) =>
-  externalServiceClient.request("updateExtensionSession", { extensionId, payload });
-
-export const getExtensionConfigInfo = (extensionConfigId: string, filter?: any) =>
-  externalServiceClient.request("getExtensionConfigInfo", { extensionConfigId, filter });
-
-export const deactivatePersona = (personaId: string) =>
-  externalServiceClient.request("deactivatePersona", { personaId });
-
-export const activatePersonaSession = (personaId: string) =>
-  externalServiceClient.request("activatePersonaSession", { personaId });
+export const createExtensionUserApi = (externalServiceClient: ExternalServiceClient) => ({
+  loginApi: (username: string, password: string, extensionId: string) =>
+    externalServiceClient.request("login", { username, password, extensionId }),
+  loginWithApikeyApi: (apiKey: string, extensionId: string) =>
+    externalServiceClient.request("loginByApiKey", { apiKey, extensionId }),
+  logoutApi: (extensionId: string) => externalServiceClient.request("logout", { extensionId }),
+  updateExtensionSession: (extensionId: string, payload: UpdateExtensionSessionPayload) =>
+    externalServiceClient.request("updateExtensionSession", { extensionId, payload }),
+  getExtensionConfigInfo: (extensionConfigId: string, filter?: any) =>
+    externalServiceClient.request("getExtensionConfigInfo", { extensionConfigId, filter }),
+  deactivatePersona: (personaId: string) => externalServiceClient.request("deactivatePersona", { personaId }),
+  activatePersonaSession: (personaId: string) =>
+  externalServiceClient.request("activatePersonaSession", { personaId }),
+});

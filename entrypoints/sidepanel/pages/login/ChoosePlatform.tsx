@@ -1,11 +1,7 @@
 import WorkspacePageHeader from "../../components/WorkspacePageHeader";
 import "../../assets/css/features/platform.css";
 import React, { useEffect, useState } from "react";
-import {
-  appStorage,
-  extensionStorage,
-  localStorageService,
-} from "../../../../entrypoints/sidepanel/application/services/SidepanelServices";
+import { useApplicationServices } from "../../contexts/ApplicationServicesContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { setSelectedPlatformId } from "../../helpers/helpers";
 import { PLATFORMS } from "../../helpers/helpers-ui";
@@ -14,11 +10,10 @@ import type { PlatformId, PlatformObject } from "../../types/types";
 import PlatformSelect from "../../components/PlatformSelect";
 import { useTranslation } from "../../helpers/i18n";
 import { localizeOptions, LOGIN_ERROR_MESSAGES } from "../../helpers/constants";
-
-const chromeStorageKey = (id: PlatformId) => id === "facebook" ? "fbLoginMode" : `${id}LoginMode`;
-const localStorageKey = (id: PlatformId) => id === "facebook" ? "local:fbLoginMode" : `local:${id}LoginMode`;
+import { getLoginModeKey, removeLoginMode, writeLoginMode } from "../../application/services/loginModeStorage";
 
 const FacebookLoginMode: React.FC = () => {
+  const { appStorage, extensionStorage, localStorageService } = useApplicationServices();
   const { t } = useTranslation();
   const { loginWithMode } = useAuth();
   const navigate = useNavigate();
@@ -45,10 +40,10 @@ const FacebookLoginMode: React.FC = () => {
   const handleSelectPlatform = async (platform: PlatformObject) => {
     setErrorMessage(null);
     setSelectedPlatform(platform);
-    setSelectedPlatformId(platform.id);
+    setSelectedPlatformId(platform.id, localStorageService);
 
     try {
-      const key = chromeStorageKey(platform.id);
+      const key = getLoginModeKey(platform.id);
       const result = await extensionStorage.get(key);
       const savedValue = result?.[key];
       const savedMode = typeof savedValue === "object" && savedValue !== null ? savedValue.mode : savedValue;
@@ -67,7 +62,7 @@ const FacebookLoginMode: React.FC = () => {
           console.log("Login successful for platform:", platform.id);
           localStorageService.setItem("login:login-success-redirect", "1");
           localStorageService.setItem("fbLoginModeSelected", "1");
-          setSelectedPlatformId(platform.id);
+          setSelectedPlatformId(platform.id, localStorageService);
           // Notify AppRoutes to sync React state before navigation so there
           // is no stale intermediate render with hasSelectedFbMode=false.
           window.dispatchEvent(new Event("localStorageSync"));
@@ -76,8 +71,7 @@ const FacebookLoginMode: React.FC = () => {
           return;
         }
 
-        await extensionStorage.remove(key);
-        await appStorage.removeItem(localStorageKey(platform.id) as any);
+        await removeLoginMode({ appStorage, extensionStorage }, platform.id);
         localStorageService.removeItem("fbLoginModeSelected");
 
         setErrorMessage(
@@ -101,13 +95,14 @@ const FacebookLoginMode: React.FC = () => {
     console.log("Selected platform:", selectedPlatform);
 
     try {
-      await extensionStorage.set({ [chromeStorageKey(selectedPlatform.id)]: mode });
-    } catch { }
-
-    try {
-      await appStorage.setItem("local:fbLoginMode", {
-        mode,
-        platform: selectedPlatform.id,
+      await writeLoginMode({ appStorage, extensionStorage }, selectedPlatform.id, {
+        extensionValue: mode,
+        appValue: {
+          mode,
+          platform: selectedPlatform.id,
+        },
+        order: "extension-first",
+        bestEffort: true,
       });
     } catch { }
 
@@ -120,7 +115,7 @@ const FacebookLoginMode: React.FC = () => {
       console.log("Login successful for platform:", selectedPlatform.id);
       localStorageService.setItem("login:login-success-redirect", "1");
       localStorageService.setItem("fbLoginModeSelected", "1");
-      setSelectedPlatformId(selectedPlatform.id);
+      setSelectedPlatformId(selectedPlatform.id, localStorageService);
       // Notify AppRoutes to sync React state before navigation so there
       // is no stale intermediate render with hasSelectedFbMode=false.
       window.dispatchEvent(new Event("localStorageSync"));
@@ -130,8 +125,7 @@ const FacebookLoginMode: React.FC = () => {
     }
 
     try {
-      await extensionStorage.remove(chromeStorageKey(selectedPlatform.id));
-      await appStorage.removeItem(localStorageKey(selectedPlatform.id) as any);
+      await removeLoginMode({ appStorage, extensionStorage }, selectedPlatform.id);
       localStorageService.removeItem("fbLoginModeSelected");
     } catch { }
 

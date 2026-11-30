@@ -1,6 +1,6 @@
 import type { StorageChangeMap } from "../../types/BrowserPorts";
 import { useEffect, useState } from "react";
-import { extensionStorage } from "../../application/services/SidepanelServices";
+import { useApplicationServices } from "../../contexts/ApplicationServicesContext";
 import { FaRobot, FaChartLine } from "../../assets/constants/icons";
 import { MdOutlineCollections } from "../../assets/constants/icons";
 import { HiOutlineUserGroup } from "../../assets/constants/icons";
@@ -20,6 +20,7 @@ interface BottomNavProps {
 }
 
 const BottomNav = ({ activeTab, onTabChange }: BottomNavProps) => {
+  const { extensionStorage } = useApplicationServices();
   const [hasApikey, setHasApikey] = useState(false);
   const { t } = useTranslation();
 

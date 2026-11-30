@@ -1,17 +1,36 @@
 import "./assets/css/main.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import App from "./App";
-import StyleGallery from "./gallery/StyleGallery";
-import { initializeUiPreferences } from "./pages/settings/SettingsPage";
+import { createApplicationServices } from "./bootstrap";
+import { ApplicationServicesProvider } from "./contexts/ApplicationServicesContext";
 
-initializeUiPreferences();
+async function startSidepanel() {
+  const root = document.getElementById("root");
+  if (!root) throw new Error("Side Panel root element was not found.");
 
-const params = new URLSearchParams(window.location.search);
-const isGalleryMode = params.get("gallery") === "1";
+  const services = createApplicationServices();
+  // SettingsPage and its transitive UI imports may use the provider once rendered.
+  const { initializeUiPreferences } = await import("./pages/settings/SettingsPage");
+  initializeUiPreferences(services.localStorageService);
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    {isGalleryMode ? <StyleGallery /> : <App />}
-  </React.StrictMode>
-);
+  const isGalleryMode = new URLSearchParams(window.location.search).get("gallery") === "1";
+  const Consumer = isGalleryMode
+    ? (await import("./gallery/StyleGallery")).default
+    : (await import("./App")).default;
+
+  ReactDOM.createRoot(root).render(
+    <React.StrictMode>
+      <ApplicationServicesProvider services={services}>
+        <Consumer />
+      </ApplicationServicesProvider>
+    </React.StrictMode>,
+  );
+}
+
+void startSidepanel().catch((error: unknown) => {
+  console.error("Side Panel startup failed.", error);
+  const root = document.getElementById("root");
+  if (root) {
+    root.textContent = "Side Panel could not start. Reload the extension and try again.";
+  }
+});

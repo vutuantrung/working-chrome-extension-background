@@ -1,5 +1,6 @@
 import type { ExtensionRuntimePort } from "../../types/BrowserPorts";
 import type { User } from "../../types/types";
+import type { AuthRequest, AuthResponse } from "../../../shared/runtime-contracts";
 
 export type AuthState = { user: User | null; isApikeySession: boolean };
 export type AuthLoginResult = {
@@ -24,19 +25,17 @@ export type RecoveryResult =
   | { status: "recovered"; session: AuthLoginResult }
   | { status: "signed_out"; snapshotPreserved: boolean };
 
-type AuthResponse<T> = { success: true; data: T } | { success: false; error?: string; code?: string };
-
 export class AuthClient {
   constructor(private readonly runtime: ExtensionRuntimePort, private readonly timeoutMs = 125_000) { }
 
-  private async request<T>(type: string, inputs?: Record<string, unknown>): Promise<T> {
+  private async request<T>(message: AuthRequest): Promise<T> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const timeout = new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error("Authentication request timed out")), this.timeoutMs);
       });
       const response = await Promise.race([
-        this.runtime.sendMessage<AuthResponse<T>>({ type, ...(inputs ? { inputs } : {}) }),
+        this.runtime.sendMessage<AuthResponse<T>>(message),
         timeout,
       ]);
       if (!response || response.success !== true || response.data == null) {
@@ -51,19 +50,19 @@ export class AuthClient {
   }
 
   login(username: string, password: string, extensionId: string): Promise<AuthLoginResult> {
-    return this.request("AUTH_LOGIN", { username, password, extensionId });
+    return this.request({ type: "AUTH_LOGIN", inputs: { username, password, extensionId } });
   }
 
   loginByApiKey(apiKey: string, extensionId: string): Promise<AuthLoginResult> {
-    return this.request("AUTH_LOGIN_BY_API_KEY", { apiKey, extensionId });
+    return this.request({ type: "AUTH_LOGIN_BY_API_KEY", inputs: { apiKey, extensionId } });
   }
 
   autoLogin(extensionId: string): Promise<AutoLoginResult> {
-    return this.request("AUTH_AUTO_LOGIN", { extensionId });
+    return this.request({ type: "AUTH_AUTO_LOGIN", inputs: { extensionId } });
   }
 
   private async endSession(type: "AUTH_LOGOUT" | "AUTH_RESTART", extensionId: string): Promise<SessionEndResult> {
-    const result = await this.request<SessionEndResult>(type, { extensionId });
+    const result = await this.request<SessionEndResult>({ type, inputs: { extensionId } });
     if (result.cleared !== true) throw new Error("Background did not acknowledge session cleanup");
     return result;
   }
@@ -77,13 +76,13 @@ export class AuthClient {
   }
 
   async recoverSession(extensionId: string, allowLegacyCredentials = false): Promise<RecoveryResult> {
-    const result = await this.request<RecoveryResult>("AUTH_RECOVER_SESSION", { extensionId, allowLegacyCredentials });
+    const result = await this.request<RecoveryResult>({ type: "AUTH_RECOVER_SESSION", inputs: { extensionId, allowLegacyCredentials } });
     if (result.status === "signed_out" && typeof result.snapshotPreserved === "boolean") return result;
     if (result.status === "recovered" && result.session?.user?.id) return result;
     throw new Error("Invalid session recovery response");
   }
 
   getState(): Promise<AuthState> {
-    return this.request("AUTH_GET_STATE");
+    return this.request({ type: "AUTH_GET_STATE" });
   }
 }

@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { FaArrowLeft, FaCheckCircle, FaCog, FaPalette, FaGlobe, FaSlidersH, FaUndo } from "../../assets/constants/icons";
 import SwitchPlatform from "../platformPage/PlatformPage";
 import { setLanguage, useTranslation, type AppLanguage } from "../../helpers/i18n";
+import { useApplicationServices } from "../../contexts/ApplicationServicesContext";
+import type { LocalUiStoragePort } from "../../types/BrowserPorts";
 
 const STORAGE_KEY = "hydra:ui-preferences";
 
@@ -16,9 +18,9 @@ type Preferences = {
 
 const DEFAULTS: Preferences = { density: "comfortable", reducedMotion: false, theme: "light", language: "en" };
 
-function readPreferences(): Preferences {
+function readPreferences(storage: LocalUiStoragePort): Preferences {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULTS;
     const parsed = JSON.parse(raw) as Partial<Preferences>;
     return {
@@ -40,21 +42,22 @@ export function applyUiPreferences(value: Preferences) {
   document.documentElement.dataset.uiReducedMotion = String(value.reducedMotion);
 }
 
-export function initializeUiPreferences() {
-  applyUiPreferences(readPreferences());
+export function initializeUiPreferences(storage: LocalUiStoragePort) {
+  applyUiPreferences(readPreferences(storage));
 }
 
 export default function SettingsPage() {
+  const { localStorageService } = useApplicationServices();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const [preferences, setPreferences] = useState<Preferences>(readPreferences);
+  const [preferences, setPreferences] = useState<Preferences>(() => readPreferences(localStorageService));
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     applyUiPreferences(preferences);
     setLanguage(preferences.language);
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
+      localStorageService.setItem(STORAGE_KEY, JSON.stringify(preferences));
       setSaved(true);
     } catch {
       setSaved(false);

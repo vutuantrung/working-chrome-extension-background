@@ -8,6 +8,7 @@ import {
   type RefreshedSocialAccountState,
   type SocialAccountRequest,
   type SocialAccountErrorCode,
+  type SocialAccountResponse,
 } from "../../types/SocialAccountContracts";
 
 const REMOTE_ERRORS: Record<string, string> = {
@@ -107,7 +108,7 @@ export class SocialAccountClient {
         timer = setTimeout(() => reject(new SocialAccountClientError("REQUEST_TIMEOUT",
           "Social account request timed out; background operation may still complete")), this.timeoutMs);
       });
-      response = await Promise.race([this.runtime.sendMessage<unknown>(message), timeout]);
+      response = await Promise.race([this.runtime.sendMessage<SocialAccountResponse>(message), timeout]);
     } catch (error) {
       if (error instanceof SocialAccountClientError) throw error;
       throw new SocialAccountClientError("TRANSPORT_FAILED", "Unable to communicate with Background");

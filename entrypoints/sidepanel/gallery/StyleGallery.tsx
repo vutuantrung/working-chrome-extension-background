@@ -16,7 +16,7 @@ import AutomationTab from "../components/AutomationTab";
 import ImageDetailModal from "../components/EvidenStudio/ImageDetailModal";
 import ConfirmModal from "../components/modal/ConfirmModal";
 import { SidebarMenu } from "../components/Sidebar/SidebarMenu";
-import { extensionStorage } from "../application/services/SidepanelServices";
+import { useApplicationServices } from "../contexts/ApplicationServicesContext";
 import PlatformMetaBar from "../components/PlatformMetaBar";
 import SidebarItem from "../components/Sidebar/SidebarItem";
 import SidebarChildItem from "../components/Sidebar/SidebarChildItem";
@@ -539,6 +539,7 @@ function CaseDetailDemo() {
 }
 
 function GalleryStorageSeed({ children }: { children: React.ReactNode }) {
+  const { extensionStorage } = useApplicationServices();
   const [ready, setReady] = useState(false);
 
   useEffect(() => {

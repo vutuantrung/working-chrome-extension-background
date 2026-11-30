@@ -1,13 +1,6 @@
 import type { ExtensionRuntimePort } from "../../types/BrowserPorts";
-
-export type ExternalServiceName =
-  | "login" | "loginByApiKey" | "logout" | "updateExtensionSession"
-  | "getExtensionConfigInfo" | "deactivatePersona" | "activatePersonaSession"
-  | "getPersonas" | "getPersonaById" | "createPersona"
-  | "getProxiesByPersona" | "getProxyInfo"
-  | "getSocialAccountProxy" | "getSocialAccountGroups"
-  | "getSocialAccountsByPersona" | "getProfileCases" | "createProfileCase"
-  | "patchCaseInfo" | "postCaseImages" | "getMemberSourcesGroup" | "getMemberSourcesApi";
+import type { ExternalServiceName, ExternalServiceRequest, ExternalServiceResponse } from "../../../shared/runtime-contracts";
+export type { ExternalServiceName } from "../../../shared/runtime-contracts";
 
 /** Legacy Background gateway. Keep transport and API execution out of React. */
 export class ExternalServiceClient {
@@ -16,7 +9,7 @@ export class ExternalServiceClient {
     private readonly timeoutMs = 65_000,
   ) { }
 
-  async request<T = any>(
+  async request<T = ExternalServiceResponse>(
     serviceName: ExternalServiceName,
     body: Record<string, unknown> = {},
   ): Promise<T> {
@@ -29,7 +22,7 @@ export class ExternalServiceClient {
         this.runtime.sendMessage<T>({
           type: "CALL_EXTERNAL_SERVICE",
           inputs: { serviceName, body },
-        }),
+        } satisfies ExternalServiceRequest),
         timeout,
       ]);
       if (serviceName === "postCaseImages") {

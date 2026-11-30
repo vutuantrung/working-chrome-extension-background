@@ -63,6 +63,7 @@ import { createPublishThreadsCachedData } from "../../dataPublishers/publishThre
 import { createSaveFacebookUserData } from "../../dataPublishers/saveFacebookUserData";
 import { createSaveFacebookGroupData } from "../../dataPublishers/saveFacebookGroupData";
 import { Constants, DefaultValues } from "../../utils/constants";
+import type { ExternalServiceRequest, SocialAccountRequest } from "../../../shared/runtime-contracts";
 
 async function handleBodyDataIntercepted(
   applicationServices: ApplicationServices,
@@ -435,11 +436,11 @@ function runTimeOnMessageHandlerInternal(
       case "AUTH_RECOVER_SESSION":
         return handleAuthRecoverSession(applicationServices, message, sendResponse);
       case "SOCIAL_ACCOUNT_GET_STATE":
-        return handleSocialAccountGetState(applicationServices, message, sendResponse);
+        return handleSocialAccountGetState(applicationServices, { type: "SOCIAL_ACCOUNT_GET_STATE", inputs: message.inputs } satisfies SocialAccountRequest, sendResponse);
       case "SOCIAL_ACCOUNT_REFRESH":
-        return handleSocialAccountRefresh(applicationServices, message, sendResponse);
+        return handleSocialAccountRefresh(applicationServices, { type: "SOCIAL_ACCOUNT_REFRESH" }, sendResponse);
       case "PERSONA_GET_STATE":
-        return handlePersonaGetState(applicationServices, message, sendResponse);
+        return handlePersonaGetState(applicationServices, { type: "PERSONA_GET_STATE" }, sendResponse);
       case "PERSONA_PREPARE_SELECTION":
         return handlePersonaPrepareSelection(applicationServices, message, sendResponse);
       case "PERSONA_ACTIVATE":
@@ -453,11 +454,11 @@ function runTimeOnMessageHandlerInternal(
       case "PERSONA_SELECT":
         return handlePersonaSelect(applicationServices, message, sendResponse);
       case "AUTH_GET_STATE":
-        return handleAuthGetState(applicationServices, message, sendResponse);
+        return handleAuthGetState(applicationServices, { type: "AUTH_GET_STATE" }, sendResponse);
 
       // EXTERNAL CALL
       case "CALL_EXTERNAL_SERVICE":
-        return handleExternalApiCall(applicationServices, message, sendResponse);
+        return handleExternalApiCall(applicationServices, { type: "CALL_EXTERNAL_SERVICE", inputs: message.inputs } satisfies ExternalServiceRequest, sendResponse);
 
       // SYSTEM REQUESTS
       case "GET_TAB_ID":
@@ -501,6 +502,12 @@ function runTimeOnMessageHandlerInternal(
   };
 
   dispatch().catch((err) => {
+    if (message.type === "CALL_EXTERNAL_SERVICE") {
+      // External service errors may embed URLs, request data or upstream response details.
+      console.error("[runTimeOnMessageHandler] External service dispatch failed");
+      sendResponse?.({ success: false, error: "External service request failed" });
+      return;
+    }
     console.error("[runTimeOnMessageHandler] Unhandled error for", message.type, err);
     sendResponse?.({ success: false, error: String(err) });
   });

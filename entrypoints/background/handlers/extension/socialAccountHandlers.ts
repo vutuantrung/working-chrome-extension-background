@@ -1,5 +1,6 @@
 import type { ApplicationServices } from "../../application-services";
-import type { Message, PersonaFacebookAccount } from "../../types/types";
+import type { PersonaFacebookAccount } from "../../types/types";
+import { SOCIAL_ACCOUNT_PLATFORMS, type RuntimeResult, type SocialAccountRequest, type SocialAccountResponse, type SocialAccountState, type SocialAccountPlatform } from "../../../shared/runtime-contracts";
 import api from "../../infrastructure/api";
 import { hasExtensionConfigId, normalizePersonaSocialAccount } from "../../utils/helpers/proxy";
 import { enqueueSessionOperation, getAuthenticationGeneration } from "./authHandlers";
@@ -9,13 +10,16 @@ type Source = { userId: string; sessionId: string } & (
   { type: "persona"; personaId: string }
 );
 export type SocialAccountCatalog = { source: Source; revision: number; refreshedAt: number; accounts: PersonaFacebookAccount[] };
-type Respond = (response: unknown) => void;
+type Respond = (response: SocialAccountResponse) => void;
 class AccountError extends Error {
   constructor(readonly code: string, message: string) { super(message); }
 }
 function fail(code: string, message: string): never { throw new AccountError(code, message); }
 const platforms = ["facebook", "tiktok", "x", "threads"];
 function text(value: unknown): value is string { return typeof value === "string" && value.trim().length > 0; }
+function isPublicPlatform(value: string): value is SocialAccountPlatform {
+  return SOCIAL_ACCOUNT_PLATFORMS.some(platform => platform === value);
+}
 
 async function readSource(services: ApplicationServices) {
   const storage = services.storage;
@@ -110,17 +114,18 @@ async function normalizeAccounts(services: ApplicationServices, rows: unknown[],
   }
   return accounts;
 }
-function publicState(ctx: Context, catalog: SocialAccountCatalog | undefined, platform?: string) {
+function publicState(ctx: Context, catalog: SocialAccountCatalog | undefined, platform?: SocialAccountPlatform): SocialAccountState {
   const valid = sameSource(catalog?.source, ctx.source) && Array.isArray(catalog?.accounts) &&
     Number.isSafeInteger(catalog?.revision) && (catalog?.revision ?? 0) > 0 &&
     Number.isFinite(catalog?.refreshedAt) && (catalog?.refreshedAt ?? -1) >= 0;
-  const accounts = valid ? catalog!.accounts : [];
-  return { source: ctx.source, revision: valid ? catalog!.revision : 0,
-    refreshedAt: valid ? catalog!.refreshedAt : null, status: valid ? "cached" : "uninitialized",
-    accounts: accounts.filter(a => !platform || a.platform === platform).map(a => ({
-      accountId: a.account_id, platform: a.platform, name: a.name, status: a.status,
-      hasCookies: Boolean(a.cookies), hasProxy: Boolean(a.proxy && Object.keys(a.proxy).length),
-    })) };
+  if (!valid || !catalog) return { source: ctx.source, accounts: [], revision: 0, refreshedAt: null, status: "uninitialized" };
+  const publicAccounts = catalog.accounts.flatMap(a => {
+    if (!isPublicPlatform(a.platform) || (platform !== undefined && a.platform !== platform)) return [];
+    return [{ accountId: a.account_id, platform: a.platform, name: a.name, status: a.status,
+      hasCookies: Boolean(a.cookies), hasProxy: Boolean(a.proxy && Object.keys(a.proxy).length) }];
+  });
+  return { source: ctx.source, revision: catalog.revision, refreshedAt: catalog.refreshedAt, status: "cached",
+    accounts: publicAccounts };
 }
 /** Internal operation: caller must already own the session queue. */
 export async function refreshSocialAccountCatalogInSession(services: ApplicationServices, configurationFilter?: object) {
@@ -138,20 +143,20 @@ export async function refreshSocialAccountCatalogInSession(services: Application
   Object.assign(ctx.storage.getCachedStorage(), patch);
   return { catalog, configuration: loaded.configuration, state: publicState(ctx, catalog) };
 }
-async function respondWith(operation: () => Promise<unknown>, respond: Respond) {
+async function respondWith<T>(operation: () => Promise<T>, respond: (response: RuntimeResult<T>) => void) {
   try { respond({ success: true, data: await enqueueSessionOperation(operation) }); }
   catch (error) { respond({ success: false, code: error instanceof AccountError ? error.code : "ACCOUNT_LOAD_FAILED",
     error: error instanceof AccountError ? error.message : "Account operation failed" }); }
 }
-export function handleSocialAccountGetState(services: ApplicationServices, message: Message, respond: Respond) {
+export function handleSocialAccountGetState(services: ApplicationServices, message: SocialAccountRequest, respond: Respond) {
   return respondWith(async () => {
-    const platform = message.inputs?.platform;
+    const platform = message.type === "SOCIAL_ACCOUNT_GET_STATE" ? message.inputs?.platform : undefined;
     if (platform !== undefined && !platforms.includes(platform)) fail("UNSUPPORTED_PLATFORM", "Unsupported account platform");
     const ctx = await readSource(services);
     return publicState(ctx, ctx.catalog, platform);
   }, respond);
 }
-export function handleSocialAccountRefresh(services: ApplicationServices, _message: Message, respond: Respond) {
+export function handleSocialAccountRefresh(services: ApplicationServices, _message: Extract<SocialAccountRequest, { type: "SOCIAL_ACCOUNT_REFRESH" }>, respond: Respond) {
   return respondWith(async () => (await refreshSocialAccountCatalogInSession(services)).state, respond);
 }
 

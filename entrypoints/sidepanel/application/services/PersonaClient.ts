@@ -1,23 +1,22 @@
 import type { ExtensionRuntimePort } from "../../types/BrowserPorts";
 import type { PersonaState, PersonaPreparation } from "../../types/PersonaContracts";
-
-type Result<T> = { success: true; data: T } | { success: false; error?: string; code?: string };
+import type { PersonaRequest, PersonaResponse } from "../../../shared/runtime-contracts";
 
 export class PersonaClient {
   constructor(private readonly runtime: ExtensionRuntimePort) {}
 
-  private async request<T>(type: string, inputs?: Record<string, unknown>): Promise<T> {
-    const response = await this.runtime.sendMessage<Result<T>>({ type, ...(inputs ? { inputs } : {}) });
+  private async request<T>(message: PersonaRequest): Promise<T> {
+    const response = await this.runtime.sendMessage<PersonaResponse<T>>(message);
     if (!response || response.success !== true || response.data == null) {
       throw new Error(response?.success === false ? response.error || "Persona operation failed" : "Invalid persona response");
     }
     return response.data;
   }
   getState(): Promise<PersonaState> {
-    return this.request("PERSONA_GET_STATE");
+    return this.request({ type: "PERSONA_GET_STATE" });
   }
   prepareSelection(): Promise<PersonaPreparation> {
-    return this.request("PERSONA_PREPARE_SELECTION");
+    return this.request({ type: "PERSONA_PREPARE_SELECTION" });
   }
   private async requireActive(result: Promise<PersonaState>, personaId?: string): Promise<PersonaState> {
     const state = await result;
@@ -28,26 +27,26 @@ export class PersonaClient {
     return state;
   }
   activate(personaId: string, expectedRevision?: number): Promise<PersonaState> {
-    return this.requireActive(this.request<PersonaState>("PERSONA_ACTIVATE", {
+    return this.requireActive(this.request<PersonaState>({ type: "PERSONA_ACTIVATE", inputs: {
       personaId, ...(expectedRevision !== undefined ? { expectedRevision } : {}),
-    }), personaId);
+    } }), personaId);
   }
   ensureDefault(): Promise<PersonaState> {
-    return this.requireActive(this.request<PersonaState>("PERSONA_ENSURE_DEFAULT"));
+    return this.requireActive(this.request<PersonaState>({ type: "PERSONA_ENSURE_DEFAULT" }));
   }
   switch(personaId: string, expectedRevision?: number): Promise<PersonaState> {
-    return this.requireActive(this.request<PersonaState>("PERSONA_SWITCH", {
+    return this.requireActive(this.request<PersonaState>({ type: "PERSONA_SWITCH", inputs: {
       personaId, ...(expectedRevision !== undefined ? { expectedRevision } : {}),
-    }), personaId);
+    } }), personaId);
   }
   async completeSwitchResources(personaId: string, expectedRevision: number): Promise<PersonaState> {
-    const result = await this.requireActive(this.request<PersonaState>("PERSONA_COMPLETE_SWITCH_RESOURCES", {
+    const result = await this.requireActive(this.request<PersonaState>({ type: "PERSONA_COMPLETE_SWITCH_RESOURCES", inputs: {
       personaId, expectedRevision,
-    }), personaId);
+    } }), personaId);
     if (result.resourceSetupPending !== false) throw new Error("Resource setup not acknowledged");
     return result;
   }
   select(personaId: string, expectedRevision?: number): Promise<PersonaState> {
-    return this.request("PERSONA_SELECT", { personaId, ...(expectedRevision !== undefined ? { expectedRevision } : {}) });
+    return this.request({ type: "PERSONA_SELECT", inputs: { personaId, ...(expectedRevision !== undefined ? { expectedRevision } : {}) } });
   }
 }

@@ -1,10 +1,4 @@
-import {
-  browserProxy,
-  browserTabs,
-  extensionCommands,
-  extensionStorage,
-  localStorageService,
-} from "../application/services/SidepanelServices";
+import { useApplicationServices } from "../contexts/ApplicationServicesContext";
 import {
   HashRouter as Router,
   Routes,
@@ -39,6 +33,7 @@ import { StorageChangeMap } from "../types/BrowserPorts";
 import { FaCog, FaUser, FaSignOutAlt, FaSyncAlt } from "../assets/constants/icons";
 
 function Navigation() {
+  const { browserProxy, browserTabs, extensionStorage } = useApplicationServices();
   const { isAuthenticated, user, logout, restart, extensionProxy } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -194,6 +189,7 @@ function Navigation() {
 }
 
 function AppRoutes() {
+  const { browserProxy, browserTabs, extensionCommands, extensionStorage, localStorageService } = useApplicationServices();
   const { isAuthenticated, hasExtensionConfig } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -257,7 +253,7 @@ function AppRoutes() {
 
   // Render main content based on active tab
   function renderMainContent() {
-    const selectedPlatformId = getSelectedPlatformId();
+    const selectedPlatformId = getSelectedPlatformId(localStorageService);
 
     switch (activeMainTab) {
       case "dashboard":

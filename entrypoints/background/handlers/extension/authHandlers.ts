@@ -4,6 +4,7 @@ import apiCall from "../../infrastructure/api";
 import { hasExtensionConfigId } from "../../utils/helpers/proxy";
 import { handleClearDataAfterLogout } from "./systemHandlers";
 import { Constants } from "../../utils/constants";
+import type { AuthResponse } from "../../../shared/runtime-contracts";
 
 type Respond = (response: any) => void;
 type AuthenticationInput =
@@ -133,7 +134,11 @@ export async function handleAuthLoginByApiKey(services: ApplicationServices, mes
   return enqueueAuthentication(services, { mode: "apiKey", apiKey, extensionId }, respond);
 }
 
-export async function handleAuthGetState(services: ApplicationServices, _message: Message, respond: Respond): Promise<void> {
+export async function handleAuthGetState(
+  services: ApplicationServices,
+  _message: { type: "AUTH_GET_STATE" },
+  respond: (response: AuthResponse<{ user: User | null; isApikeySession: boolean }>) => void,
+): Promise<void> {
   try {
     if (!services.storage) throw new Error("Storage unavailable");
     // Durable read avoids depending on a warmed legacy storage cache.

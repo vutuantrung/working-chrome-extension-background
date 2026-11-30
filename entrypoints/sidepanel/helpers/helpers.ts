@@ -1,5 +1,5 @@
 import { GetProfileCasesResponse, ImageItem, ImageMeta, Persona, PlatformId, ProfileCase, SavedImage } from "../types/types";
-import { localStorageService } from "../application/services/SidepanelServices";
+import type { LocalUiStoragePort } from "../types/BrowserPorts";
 import {
     PLATFORM_CHANGED_EVENT,
     SUPPORTED_PLATFORM_LABELS,
@@ -129,7 +129,7 @@ export function getPlatformLabel(id: PlatformId | string | null | undefined): st
     return SUPPORTED_PLATFORM_LABELS[id];
 }
 
-export function getSelectedPlatformId(): PlatformId | null {
+export function getSelectedPlatformId(localStorageService: LocalUiStoragePort): PlatformId | null {
     try {
         const id = localStorageService.getItem(SELECTED_PLATFORM_KEY);
         return isPlatformId(id) ? id : null;
@@ -138,7 +138,7 @@ export function getSelectedPlatformId(): PlatformId | null {
     }
 }
 
-export function setSelectedPlatformId(id: PlatformId): void {
+export function setSelectedPlatformId(id: PlatformId, localStorageService: LocalUiStoragePort): void {
     try {
         localStorageService.setItem(SELECTED_PLATFORM_KEY, id);
         window.dispatchEvent(
@@ -147,8 +147,8 @@ export function setSelectedPlatformId(id: PlatformId): void {
     } catch { }
 }
 
-export function getSelectedPlatformLabel(): string | null {
-    return getPlatformLabel(getSelectedPlatformId());
+export function getSelectedPlatformLabel(localStorageService: LocalUiStoragePort): string | null {
+    return getPlatformLabel(getSelectedPlatformId(localStorageService));
 }
 
 export function getCaseStorageKey(caseId: string) {

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
-import { personaClient } from "../../application/services/SidepanelServices";
+import { useApplicationServices } from "../../contexts/ApplicationServicesContext";
 import StatusScreen from "../../components/Persona/StatusScreen";
 import PersonaCard from "../../components/Persona/PersonaCard";
 import { useTranslation } from "../../helpers/i18n";
@@ -15,6 +15,7 @@ import "../../assets/css/pages/PersonaPage.css";
  *  ≥2 personas → show selection UI → activePersonaSession → navigate
  */
 const SelectPersona: React.FC = () => {
+  const { personaClient } = useApplicationServices();
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, applyPersonaOnSelect } = useAuth();

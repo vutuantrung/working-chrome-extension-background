@@ -3,20 +3,11 @@ import type { Message, User } from "../../types/types";
 import api from "../../infrastructure/api";
 import { hasExtensionConfigId } from "../../utils/helpers/proxy";
 import { enqueueSessionOperation, getAuthenticationGeneration } from "./authHandlers";
+import type { PersonaResponse, PersonaState, PersonaSummary } from "../../../shared/runtime-contracts";
 
-type Respond = (response: unknown) => void;
+type Respond = (response: PersonaResponse) => void;
 type PersonaRecord = Record<string, unknown>;
-type PersonaSummary = { id: string; first_name: string; last_name: string; nickname: string; job: string; gender: string; country: string; status: string };
 type Selection = { userId: string; sessionId: string; revision: number; persona: PersonaSummary; activation?: "active" | "reconciliation_required"; switchFrom?: string; switchTarget?: string; resourceSetupPending?: boolean };
-type PersonaState = {
-  selectedPersonaId: string | null;
-  selectedPersona: PersonaSummary | null;
-  mode: "config_bound" | "persona_bound";
-  canSwitch: boolean;
-  revision: number;
-  resourceSetupPending: boolean;
-  status: "unselected" | "selected" | "active" | "reconciliation_required";
-};
 
 class PersonaError extends Error {
   constructor(readonly code: string, message: string) { super(message); }
@@ -169,7 +160,7 @@ async function respondWith<T>(operation: () => Promise<T>, respond: Respond): Pr
 
 // Single-flight within this worker avoids duplicated create on simultaneous mount.
 let preparing: Promise<Awaited<ReturnType<typeof prepareSelection>>> | undefined;
-export function handlePersonaGetState(services: ApplicationServices, _message: Message, respond: Respond): Promise<void> {
+export function handlePersonaGetState(services: ApplicationServices, _message: { type: "PERSONA_GET_STATE" }, respond: Respond): Promise<void> {
   return respondWith(() => enqueueSessionOperation(async () => restoreSelection(services, await readContext(services))), respond);
 }
 export function handlePersonaPrepareSelection(services: ApplicationServices, _message: Message, respond: Respond): Promise<void> {

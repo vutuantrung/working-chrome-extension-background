@@ -1,25 +1,20 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  appStorage,
-  extensionStorage,
-  localStorageService,
-} from "../../../../entrypoints/sidepanel/application/services/SidepanelServices";
+import { useApplicationServices } from "../../contexts/ApplicationServicesContext";
 import { useAuth } from "../../contexts/AuthContext";
 import {
   getPlatformLabel,
   getSelectedPlatformId,
   setSelectedPlatformId,
 } from "../../helpers/helpers";
-import { PlatformId, PlatformObject } from "../../types/types";
+import { PlatformObject } from "../../types/types";
 import PlatformSelect from "../../components/PlatformSelect";
 import { useTranslation } from "../../helpers/i18n";
 import { localizeOptions, LOGIN_ERROR_MESSAGES } from "../../helpers/constants";
-
-const chromeStorageKey = (id: PlatformId) => id === "facebook" ? "fbLoginMode" : `${id}LoginMode`;
-const localStorageKey = (id: PlatformId) => id === "facebook" ? "local:fbLoginMode" : `local:${id}LoginMode`;
+import { removeLoginMode, writeLoginMode } from "../../application/services/loginModeStorage";
 
 const SwitchPlatform: React.FC = () => {
+  const { appStorage, extensionStorage, localStorageService } = useApplicationServices();
   const { t } = useTranslation();
   const { loginWithMode } = useAuth();
   const navigate = useNavigate();
@@ -29,12 +24,12 @@ const SwitchPlatform: React.FC = () => {
   const [busyMode, setBusyMode] = useState<"auto" | "manual" | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const currentPlatformId = getSelectedPlatformId();
+  const currentPlatformId = getSelectedPlatformId(localStorageService);
 
   const handleSelectPlatform = async (platform: PlatformObject) => {
     setErrorMessage(null);
     setSelectedPlatform(platform);
-    setSelectedPlatformId(platform.id);
+    setSelectedPlatformId(platform.id, localStorageService);
 
     setStep("loginMode");
   };
@@ -44,13 +39,14 @@ const SwitchPlatform: React.FC = () => {
     setErrorMessage(null);
 
     try {
-      await extensionStorage.set({ [chromeStorageKey(selectedPlatform.id)]: mode });
-    } catch { }
-
-    try {
-      await appStorage.setItem("local:fbLoginMode", {
-        mode,
-        platform: selectedPlatform.id,
+      await writeLoginMode({ appStorage, extensionStorage }, selectedPlatform.id, {
+        extensionValue: mode,
+        appValue: {
+          mode,
+          platform: selectedPlatform.id,
+        },
+        order: "extension-first",
+        bestEffort: true,
       });
     } catch { }
 
@@ -61,7 +57,7 @@ const SwitchPlatform: React.FC = () => {
     if (result.success === true) {
       localStorageService.setItem("login:login-success-redirect", "1");
       localStorageService.setItem("fbLoginModeSelected", "1");
-      setSelectedPlatformId(selectedPlatform.id);
+      setSelectedPlatformId(selectedPlatform.id, localStorageService);
       // Notify AppRoutes to sync React state before navigation so there
       // is no stale intermediate render with hasSelectedFbMode=false.
       window.dispatchEvent(new Event("localStorageSync"));
@@ -70,8 +66,7 @@ const SwitchPlatform: React.FC = () => {
     }
 
     try {
-      await extensionStorage.remove(chromeStorageKey(selectedPlatform.id));
-      await appStorage.removeItem(localStorageKey(selectedPlatform.id) as any);
+      await removeLoginMode({ appStorage, extensionStorage }, selectedPlatform.id);
     } catch { }
 
     setErrorMessage(
@@ -117,7 +112,7 @@ const SwitchPlatform: React.FC = () => {
           </section>
         ) : (
           <section className="switch-platform-redesign__section">
-            <button type="button" onClick={() => { setStep("platform"); setErrorMessage(null); if (currentPlatformId) { setSelectedPlatformId(currentPlatformId); } }} className="switch-platform-redesign__back">← {t("allPlatforms")}</button>
+            <button type="button" onClick={() => { setStep("platform"); setErrorMessage(null); if (currentPlatformId) { setSelectedPlatformId(currentPlatformId, localStorageService); } }} className="switch-platform-redesign__back">← {t("allPlatforms")}</button>
             {selectedPlatform && <div className="switch-platform-redesign__selected"><span className="switch-platform-redesign__selected-icon">{selectedPlatform.icon}</span><span><strong>{selectedPlatform.label}</strong><small>{t("selectedNetwork")}</small></span><span className="switch-platform-redesign__selected-check">✓</span></div>}
             <div className="switch-platform-redesign__section-heading"><span>{t("signInMethod")}</span><span>{t("chooseOne")}</span></div>
             <div className="switch-platform-redesign__mode-list">

@@ -1,9 +1,8 @@
-import { getMemberSourcesGroup } from "../../infrastructure/api/source-member.api";
 import { useState, useEffect } from "react";
 import { FiFilter, FiRefreshCw, FiAlertCircle, FiLayers, FiList } from "../../assets/constants/icons";
 import { FaChevronLeft, FaChevronRight } from "../../assets/constants/icons";
 
-import { extensionStorage } from "../../application/services/SidepanelServices";
+import { useApplicationServices } from "../../contexts/ApplicationServicesContext";
 import { useAuth } from "../../contexts/AuthContext";
 
 import { FB_GROUP_TYPE, PLATFORM_OPTIONS, localizeOptions, JOIN_STATUS_TAB } from "../../helpers/constants";
@@ -17,13 +16,15 @@ import WorkspacePageHeader from "../../components/WorkspacePageHeader";
 const PAGE_SIZE = 10;
 
 // ─── Component ───────────────────────────────────────────────────────────────
-export type GroupPageDataSource = typeof getMemberSourcesGroup;
+export type GroupPageDataSource = (...args: [string, string?, string?, number?, number?, string[]?, string[]?]) => Promise<any>;
 
 export interface GroupPageProps {
   dataSource?: GroupPageDataSource;
 }
 
-function GroupPage({ dataSource = getMemberSourcesGroup }: GroupPageProps = {}) {
+function GroupPage({ dataSource }: GroupPageProps = {}) {
+  const { extensionStorage, api } = useApplicationServices();
+  const loadMemberSources = dataSource ?? api.sourceMember.getMemberSourcesGroup;
   const { user, facebookAccounts, loading: authLoading } = useAuth();
   const { t, language } = useTranslation();
   const [profiles, setProfiles] = useState<any>([]);
@@ -45,7 +46,7 @@ function GroupPage({ dataSource = getMemberSourcesGroup }: GroupPageProps = {}) 
     try {
       // Gallery supplies its own data source; production needs an actual account ID.
       let accountId = user?.id ?? "";
-      if (dataSource === getMemberSourcesGroup) {
+      if (!dataSource) {
         const mode = await extensionStorage.getValue<{ account_id?: string }>("fbLoginMode");
         accountId = mode?.account_id ??
           (facebookAccounts.length === 1 ? facebookAccounts[0].account_id : "");
@@ -54,7 +55,7 @@ function GroupPage({ dataSource = getMemberSourcesGroup }: GroupPageProps = {}) 
       const limit = PAGE_SIZE;
       const offset = (page - 1) * PAGE_SIZE;
 
-      const res = await dataSource(
+      const res = await loadMemberSources(
         accountId,
         statusFilter === "all" ? undefined : statusFilter,
         debouncedSearch || undefined,
@@ -98,6 +99,7 @@ function GroupPage({ dataSource = getMemberSourcesGroup }: GroupPageProps = {}) 
     authLoading,
     statusFilter,
     dataSource,
+    loadMemberSources,
     page,
     debouncedSearch,
     selectedPlatforms,

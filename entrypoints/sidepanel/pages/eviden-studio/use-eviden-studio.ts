@@ -1,10 +1,6 @@
-import api from "../../infrastructure/api";
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { ProfileCase } from "../../types/types";
-import {
-  extensionStorage,
-  screenshotCapture,
-} from "../../../sidepanel/application/services/SidepanelServices";
+import { useApplicationServices } from "../../contexts/ApplicationServicesContext";
 import { ImageItem, ImageMeta, SavedImage } from "../../types/types";
 import {
   buildImageUrl,
@@ -27,6 +23,7 @@ interface UseEvidenStudioOptions {
 }
 
 export function useEvidenStudio({ selectedCase, onSaved }: UseEvidenStudioOptions) {
+  const { extensionStorage, screenshotCapture, api } = useApplicationServices();
   const [pending, setPending] = useState<Screenshot[]>([]);
   const [deletedIds, setDeletedIds] = useState<Set<string>>(new Set());
   const [metaMap, setMetaMap] = useState<Record<string, ImageMeta>>({});

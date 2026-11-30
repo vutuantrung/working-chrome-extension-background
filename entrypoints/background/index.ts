@@ -4,13 +4,6 @@ import { createApplicationServices } from "./bootstrap";
 import { Constants } from "./utils/constants";
 import { ApplicationServices } from "./application-services";
 
-function detectBrowser(): "chrome" | "firefox" | null {
-  if (typeof chrome !== "undefined" && typeof chrome.runtime !== "undefined") {
-    return "chrome";
-  }
-  return null;
-}
-
 // export const http = axios.create({
 //   baseURL: import.meta.env.VITE_AXIOS_BASE_URL || "http://localhost:3002",
 //   timeout: 60000,
@@ -38,39 +31,46 @@ function detectBrowser(): "chrome" | "firefox" | null {
 // ========================================
 // WXT BACKGROUND ENTRY POINT
 // ========================================
-export default defineBackground(() => {
+function startBackground(buildTarget: string | undefined): void {
   try {
-    // Initialize only in browser context (not in WXT dev shadow environment)
-    if (import.meta.env.BROWSER) {
-      const currentBrowser = detectBrowser();
-
-      if (!currentBrowser) {
-        throw new Error("Unsupported browser");
-      }
-
-      createApplicationServices(currentBrowser)
-        .then(async (applicationServices) => {
-          let register = null;
-          if (currentBrowser === "chrome") {
-            const { registerListeners } = await import("./infrastructure/chrome-api/init");
-            register = registerListeners;
-          }
-
-          if (!register) {
-            throw new Error("No register function available for the current browser");
-          }
-
-          // interceptAuthExpired(applicationServices);
-          register(applicationServices);
-          initializeState(applicationServices);
-        })
-        .catch((error) => {
-          throw error;
-        });
+    if (buildTarget !== "chrome") {
+      throw new Error(
+        "Unsupported browser build target: " + (buildTarget || "unknown") + ". Only Chrome is supported.",
+      );
     }
+
+    // Keep the existing runtime capability check separate from build-target identity.
+    if (typeof chrome === "undefined" || typeof chrome.runtime === "undefined") {
+      throw new Error("Unsupported browser");
+    }
+
+    const currentBrowser = buildTarget;
+    createApplicationServices(currentBrowser)
+      .then(async (applicationServices) => {
+        let register = null;
+        if (currentBrowser === "chrome") {
+          const { registerListeners } = await import("./infrastructure/chrome-api/init");
+          register = registerListeners;
+        }
+
+        if (!register) {
+          throw new Error("No register function available for the current browser");
+        }
+
+        // interceptAuthExpired(applicationServices);
+        register(applicationServices);
+        initializeState(applicationServices);
+      })
+      .catch((error) => {
+        throw error;
+      });
   } catch (error) {
     console.error("Error initializing background services:", error);
   }
+}
+
+export default defineBackground(() => {
+  startBackground(import.meta.env.BROWSER);
 });
 
 async function initializeState(applicationServices: ApplicationServices) {

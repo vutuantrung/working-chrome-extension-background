@@ -5,15 +5,10 @@ import { useState, useEffect } from "react";
 import AutomationTab from "../../components/AutomationTab";
 import JsonEditor from "../../components/JsonEditor";
 import TaskMonitorTab from "../../components/Automation/TaskMonitorTab";
-import {
-  appStorage,
-  extensionCommands,
-  extensionStorage as storageService,
-} from "../../../sidepanel/application/services/SidepanelServices";
+import { useApplicationServices } from "../../contexts/ApplicationServicesContext";
 import { AutomationSubTab } from "../../types/types";
 import TopTabs from "../../components/TopTabs";
 import { AUTOMATION_TABS, localizeOptions } from "../../helpers/constants";
-import api from "../../infrastructure/api";
 
 interface AutomationPageProps {
   activeView: AutomationSubTab;
@@ -21,6 +16,7 @@ interface AutomationPageProps {
 }
 
 function AutomationPage({ activeView, setActiveSubTab }: AutomationPageProps) {
+  const { appStorage, extensionCommands, extensionStorage: storageService, api } = useApplicationServices();
   const { t } = useTranslation();
   const [showJsonEditor, setShowJsonEditor] = useState(false);
   const [settings, setSettings] = useState<any>(null);

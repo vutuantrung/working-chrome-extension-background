@@ -1,12 +1,8 @@
-import api from "../../infrastructure/api";
 import WorkspacePageHeader from "../../components/WorkspacePageHeader";
 import "../../assets/css/features/eviden-studio.css";
 import { DEFAULT_CASE_ID, DEFAULT_PAGE_SIZE } from "../../helpers/constants";
 import { useState, useEffect } from "react";
-import {
-  browserTabs,
-  extensionStorage as storageService,
-} from "../../../sidepanel/application/services/SidepanelServices";
+import { useApplicationServices } from "../../contexts/ApplicationServicesContext";
 import { CaseFilter, ProfileCase, GetProfileCasesResponse, PlatformId } from "../../types/types";
 import CaseSidebar from "../../components/EvidenStudio/CaseSidebar";
 import CaseDetail from "../../components/EvidenStudio/CaseDetail";
@@ -17,6 +13,7 @@ interface EvidenStudioProps {
 }
 
 function EvidenStudio({ platform }: EvidenStudioProps) {
+  const { browserTabs, extensionStorage: storageService, api } = useApplicationServices();
   const { t } = useTranslation();
   const DEFAULT_CASE = {
     id: DEFAULT_CASE_ID,

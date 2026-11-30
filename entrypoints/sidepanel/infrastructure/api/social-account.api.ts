@@ -1,8 +1,7 @@
-import { externalServiceClient } from "../../application/services/SidepanelServices";
+import type { ExternalServiceClient } from "../../application/services/ExternalServiceClient";
 
-export const getSocialAccountProxy = (id: string) =>
-  externalServiceClient.request("getSocialAccountProxy", { id });
-export const getSocialAccountGroups = (id: string, offset?: number, limit?: number) =>
-  externalServiceClient.request("getSocialAccountGroups", { id, offset, limit });
-export const getSocialAccountsByPersona = (personaId: string, filter?: any) =>
-  externalServiceClient.request("getSocialAccountsByPersona", { personaId, filter });
+export const createSocialAccountApi = (externalServiceClient: ExternalServiceClient) => ({
+  getSocialAccountProxy: (id: string) => externalServiceClient.request("getSocialAccountProxy", { id }),
+  getSocialAccountGroups: (id: string, offset?: number, limit?: number) => externalServiceClient.request("getSocialAccountGroups", { id, offset, limit }),
+  getSocialAccountsByPersona: (personaId: string, filter?: any) => externalServiceClient.request("getSocialAccountsByPersona", { personaId, filter }),
+});

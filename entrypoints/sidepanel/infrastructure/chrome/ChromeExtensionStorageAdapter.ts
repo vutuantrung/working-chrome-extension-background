@@ -27,7 +27,6 @@ export class ChromeExtensionStorageAdapter implements ExtensionStoragePort {
   async remove(keys: string | string[]): Promise<void> {
     await chrome.storage.local.remove(keys);
   }
-
   async clear(): Promise<void> {
     await chrome.storage.local.clear();
   }

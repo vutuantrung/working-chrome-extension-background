@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
-import { appStorage } from "../../../../entrypoints/sidepanel/application/services/SidepanelServices";
+import { useApplicationServices } from "../../contexts/ApplicationServicesContext";
 import { hasExtensionConfigId } from "../../../../entrypoints/sidepanel/utils/resolveEffectiveProxy";
 import { FaArrowRight, FaEye, FaEyeSlash, FaLock, FaShieldAlt, FaUser } from "../../assets/constants/icons";
 import { User } from "../../types/types";
@@ -20,6 +20,7 @@ const REMEMBER_ME_KEY = "local:rememberedCredentials";
 const SESSION_KEY = "local:draftCredentials"; // auto-save, not persistent
 
 function Login() {
+  const { appStorage } = useApplicationServices();
   const { t } = useTranslation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");

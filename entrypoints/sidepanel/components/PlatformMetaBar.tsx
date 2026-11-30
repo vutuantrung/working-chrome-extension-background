@@ -1,5 +1,6 @@
 import { renderSVGIcon } from "../helpers/helpers-ui";
 import { useEffect, useState } from "react";
+import { useApplicationServices } from "../contexts/ApplicationServicesContext";
 import {
   getSelectedPlatformId,
   getSelectedPlatformLabel,
@@ -13,24 +14,25 @@ interface PlatformMetaBarProps {
 }
 
 function PlatformMetaBar({ platformLabel }: PlatformMetaBarProps) {
-  const [storedLabel, setStoredLabel] = useState(getSelectedPlatformLabel);
-  const [storedId, setStoredId] = useState(getSelectedPlatformId);
+  const { localStorageService } = useApplicationServices();
+  const [storedLabel, setStoredLabel] = useState(() => getSelectedPlatformLabel(localStorageService));
+  const [storedId, setStoredId] = useState(() => getSelectedPlatformId(localStorageService));
 
   useEffect(() => {
     const sync = () => {
-      setStoredLabel(getSelectedPlatformLabel());
-      setStoredId(getSelectedPlatformId());
+      setStoredLabel(getSelectedPlatformLabel(localStorageService));
+      setStoredId(getSelectedPlatformId(localStorageService));
     };
     window.addEventListener(PLATFORM_CHANGED_EVENT, sync);
     return () => window.removeEventListener(PLATFORM_CHANGED_EVENT, sync);
-  }, []);
+  }, [localStorageService]);
 
   useEffect(() => {
     if (!platformLabel) {
-      setStoredLabel(getSelectedPlatformLabel());
-      setStoredId(getSelectedPlatformId());
+      setStoredLabel(getSelectedPlatformLabel(localStorageService));
+      setStoredId(getSelectedPlatformId(localStorageService));
     }
-  }, [platformLabel]);
+  }, [platformLabel, localStorageService]);
 
   const label = platformLabel ?? storedLabel;
   const platformId = platformLabel ? null : storedId; // use storedId if no manual label is passed

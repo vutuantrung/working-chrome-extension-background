@@ -1,8 +1,7 @@
-import { externalServiceClient } from "../../application/services/SidepanelServices";
+import type { ExternalServiceClient } from "../../application/services/ExternalServiceClient";
 
-export const getPersonas = (userId: string, filter?: any) =>
-  externalServiceClient.request("getPersonas", { userId, filter });
-export const createPersona = () =>
-  externalServiceClient.request("createPersona");
-export const getPersonaById = (persona_id: string) =>
-  externalServiceClient.request("getPersonaById", { persona_id });
+export const createPersonaApi = (externalServiceClient: ExternalServiceClient) => ({
+  getPersonas: (userId: string, filter?: any) => externalServiceClient.request("getPersonas", { userId, filter }),
+  createPersona: () => externalServiceClient.request("createPersona"),
+  getPersonaById: (persona_id: string) => externalServiceClient.request("getPersonaById", { persona_id }),
+});
