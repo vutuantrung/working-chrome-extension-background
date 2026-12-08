@@ -3,6 +3,7 @@ import type { BrowserApplicationRuntimeApi } from "./runtime.api";
 import type { BrowserApplicationTabApi } from "./tab.api";
 import { isSupportedPlatformUrl } from "../utils/tools";
 import { Constants, State } from "../utils/constants";
+import screenshotSelector from "../../shared/screenshotSelector";
 
 export class ScriptingService {
     constructor(
@@ -19,6 +20,14 @@ export class ScriptingService {
             return this.browserScriptingApi.executeScript(injection, callback);
         }
         return this.browserScriptingApi.executeScript(injection);
+    }
+
+    async injectScreenshotSelector(tabId: number, caseId: string, windowId: number): Promise<void> {
+        await this.browserScriptingApi.executeScript({
+            target: { tabId },
+            func: screenshotSelector,
+            args: [caseId, windowId],
+        });
     }
 
     async injectFacebookProfileIdCollector(

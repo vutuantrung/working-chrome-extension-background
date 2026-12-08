@@ -51,6 +51,7 @@ function fakeServices() {
       }),
     },
     proxy: {
+      initializeProxyHealth: vi.fn(async () => {}),
       storeProxyData: vi.fn(),
       checkProxyStatus: vi.fn(async () => {}),
     },
@@ -118,7 +119,26 @@ describe("Background build-target startup boundary", () => {
     await vi.waitFor(() => expect(registerListenersMock).toHaveBeenCalledOnce());
     expect(createApplicationServicesMock.mock.invocationCallOrder[0])
       .toBeLessThan(registerListenersMock.mock.invocationCallOrder[0]);
-    expect(services.proxy.storeProxyData).toHaveBeenCalledOnce();
-    expect(services.proxy.checkProxyStatus).toHaveBeenCalledOnce();
+    await vi.waitFor(() => {
+      expect(services.proxy.storeProxyData).toHaveBeenCalledOnce();
+      expect(services.proxy.checkProxyStatus).toHaveBeenCalledOnce();
+    });
   });
+
+  it("holds listener registration until deferred composition completes", async () => {
+    installChromeRuntime();
+    const services = fakeServices();
+    let resolveComposition!: (value: ReturnType<typeof fakeServices>) => void;
+    createApplicationServicesMock.mockReturnValue(new Promise(resolve => { resolveComposition = resolve; }));
+
+    runBackgroundForTarget("chrome");
+    expect(createApplicationServicesMock).toHaveBeenCalledOnce();
+    expect(registerListenersMock).not.toHaveBeenCalled();
+
+    resolveComposition(services);
+    await vi.waitFor(() => expect(registerListenersMock).toHaveBeenCalledOnce());
+    expect(createApplicationServicesMock.mock.invocationCallOrder[0])
+      .toBeLessThan(registerListenersMock.mock.invocationCallOrder[0]);
+  });
+
 });

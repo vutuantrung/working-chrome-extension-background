@@ -5,7 +5,6 @@ import { ChromeRuntimeAdapter } from "./ChromeRuntimeAdapter";
 import { ChromeTabsAdapter } from "./ChromeTabsAdapter";
 import { ChromeCookiesAdapter } from "./ChromeCookiesAdapter";
 import { ChromeProxyAdapter } from "./ChromeProxyAdapter";
-import { ChromeScriptingAdapter } from "./ChromeScriptingAdapter";
 import { BrowserLocalStorageAdapter } from "../web/BrowserLocalStorageAdapter";
 
 export function createChromeSidepanelDependencies(): SidepanelBrowserDependencies {
@@ -17,6 +16,5 @@ export function createChromeSidepanelDependencies(): SidepanelBrowserDependencie
     browserTabs: new ChromeTabsAdapter(),
     browserCookies: new ChromeCookiesAdapter(),
     browserProxy: new ChromeProxyAdapter(),
-    browserScripting: new ChromeScriptingAdapter(),
   };
 }

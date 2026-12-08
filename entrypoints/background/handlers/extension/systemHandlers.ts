@@ -128,7 +128,7 @@ export async function handleInitializeAfterLogin(
       settingsFromAPI.proxyOption = "manual";
       const { httpProxy, httpsProxy } = helpers.proxy.getProxyEndpoints(effectiveProxy);
       if (httpProxy || httpsProxy) {
-        applicationServices.proxy?.setProxy(
+        await applicationServices.proxy?.setProxy(
           httpProxy ?? undefined,
           httpsProxy ?? undefined,
         );
@@ -145,7 +145,7 @@ export async function handleInitializeAfterLogin(
       (extensionProxy && !Object.entries(extensionProxy).length)
     ) {
 
-      applicationServices.proxy?.clearProxy();
+      await applicationServices.proxy?.clearProxy();
       await applicationServices.storage?.setStorageCached({
         activeProxy: {}
       });
@@ -254,7 +254,7 @@ export async function handleClearDataAfterLogout(
 
     // Await cleanup before returning the acknowledgment to a session command.
     await applicationServices.tab?.cleanupFacebookTabs().catch(() => { });
-    await applicationServices.proxy?.getBrowserApi().clear({ scope: "regular" });
+    await applicationServices.proxy?.clearProxyForSessionCleanup();
 
     applicationServices.action?.getBrowserApi().setBadgeText({ text: "0" });
     applicationServices.action?.getBrowserApi().setBadgeBackgroundColor({ color: "#0000FF" });

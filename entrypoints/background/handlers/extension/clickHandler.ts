@@ -5,8 +5,7 @@ export function createActionOnClickedHandler(applicationServices: ApplicationSer
     return (tab: Tab) => actionOnClickedHandler(applicationServices, tab);
 }
 
-function actionOnClickedHandler(applicationServices: ApplicationServices, tab: Tab) {
-    if (tab.windowId !== undefined) {
-        applicationServices.sidePanel?.getBrowserApi().openSidePanel(tab.windowId);
-    }
+function actionOnClickedHandler(_applicationServices: ApplicationServices, _tab: Tab) {
+    // Toolbar opening is owned by the browser through openPanelOnActionClick.
+    // An explicit open here would duplicate that browser-managed request.
 }

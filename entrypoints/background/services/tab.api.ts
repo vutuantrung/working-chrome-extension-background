@@ -53,9 +53,7 @@ export interface IBrowserTabApi {
 
     safeSendMessage(tabId: number, message: any): Promise<any | null>;
 
-    captureVisibleTab(options: ImageDetails): Promise<string>;
-    captureVisibleTab(options: ImageDetails, callback: (dataUrl: string) => void): void;
-    captureVisibleTab(options: ImageDetails, callback?: (dataUrl: string) => void): Promise<string> | void;
+    captureVisibleTab(windowId: number, options: ImageDetails): Promise<string>;
 
     update(tabId: number, properties: UpdateProperties): Promise<any>;
     update(tabId: number, properties: UpdateProperties, callback: (tab?: Tab) => void): void;
@@ -86,8 +84,8 @@ export class BrowserApplicationTabApi {
         return this.browserApi.safeSendMessage(tabId, message);
     }
 
-    captureVisibleTab(options: ImageDetails, callback?: (dataUrl: string) => void): Promise<string> | void {
-        return this.browserApi.captureVisibleTab(options, callback);
+    captureVisibleTab(windowId: number, options: ImageDetails): Promise<string> {
+        return this.browserApi.captureVisibleTab(windowId, options);
     }
 
     update(tabId: number, properties: UpdateProperties, callback?: (tab?: Tab) => void): Promise<any> | void {

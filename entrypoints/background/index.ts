@@ -87,6 +87,7 @@ async function initializeState(applicationServices: ApplicationServices) {
 
   // Initialize the proxy health state to "ok" on service worker boot.
   try {
+    await applicationServices.proxy?.initializeProxyHealth();
     applicationServices.proxy?.storeProxyData({
       state: "ok",
       reason: "sw_boot",
@@ -97,7 +98,7 @@ async function initializeState(applicationServices: ApplicationServices) {
       consecutiveFailures: 0,
     });
 
-    Promise.resolve(applicationServices.proxy?.checkProxyStatus());
+    void applicationServices.proxy?.checkProxyStatus().catch(() => { });
   } catch { }
 
   // Initialize storage

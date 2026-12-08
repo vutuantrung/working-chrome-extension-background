@@ -14,6 +14,8 @@ vi.mock("../../entrypoints/background/infrastructure/api", () => ({
 
 import { createRunTimeOnMessageHandler } from "../../entrypoints/background/handlers/extension/runtimeHandler";
 import type { ApplicationServices } from "../../entrypoints/background/application-services";
+import { StorageService } from "../../entrypoints/background/services/storage.services";
+import { BrowserApplicationStorageApi } from "../../entrypoints/background/services/storage.api";
 import { AuthClient } from "../../entrypoints/sidepanel/application/services/AuthClient";
 import { ExternalServiceClient } from "../../entrypoints/sidepanel/application/services/ExternalServiceClient";
 import type { ExtensionRuntimePort, RuntimeMessage } from "../../entrypoints/sidepanel/types/BrowserPorts";
@@ -83,6 +85,108 @@ function services(storage: unknown): ApplicationServices {
 afterEach(() => vi.clearAllMocks());
 
 describe("focused runtime contracts through production dispatcher", () => {
+  it("accepts SET_PROXY only from the internal Sidepanel extension document", async () => {
+    vi.stubGlobal("chrome", {
+      runtime: { id: "synthetic-extension", getURL: (path: string) => `chrome-extension://synthetic-extension${path}` },
+    });
+    const handleProxy = vi.fn(async (_message, respond) => respond({ success: true }));
+    const proxyServices = {
+      http: { getHttpInstance: () => ({}) },
+      proxy: { handleProxy },
+    } as unknown as ApplicationServices;
+    const listener = createRunTimeOnMessageHandler(proxyServices);
+    const message = { type: "SET_PROXY", inputs: { extension_proxy: { host: "proxy.synthetic.invalid", port: "8080" } } } as any;
+    const send = (sender: Partial<chrome.runtime.MessageSender>) => new Promise<unknown>(resolve => {
+      listener(message, sender as chrome.runtime.MessageSender, resolve);
+    });
+
+    await expect(send({ id: "synthetic-extension", url: "chrome-extension://synthetic-extension/sidepanel.html" }))
+      .resolves.toEqual({ success: true });
+    expect(handleProxy).toHaveBeenCalledOnce();
+    handleProxy.mockClear();
+    await expect(send({ id: "synthetic-extension", url: "chrome-extension://synthetic-extension/content.js", tab: { id: 7 } as any }))
+      .resolves.toMatchObject({ success: false, code: "NOT_AUTHORIZED" });
+    await expect(send({ id: "synthetic-extension", url: "chrome-extension://synthetic-extension/popup.html" }))
+      .resolves.toMatchObject({ success: false, code: "NOT_AUTHORIZED" });
+    await expect(send({ id: "synthetic-extension", url: "chrome-extension://synthetic-extension/sidepanel.html", tab: { id: 7 } as any }))
+      .resolves.toMatchObject({ success: false, code: "NOT_AUTHORIZED" });
+    await expect(send({ id: "other-extension", url: "chrome-extension://other-extension/sidepanel.html" }))
+      .resolves.toMatchObject({ success: false, code: "NOT_AUTHORIZED" });
+    expect(handleProxy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("authorizes only the Sidepanel automation command and rejects malformed input without writes", async () => {
+    vi.stubGlobal("chrome", {
+      runtime: { id: "synthetic-extension", getURL: (path: string) => `chrome-extension://synthetic-extension${path}` },
+    });
+    const setAutomationEnabled = vi.fn(async (_enabled: boolean) => undefined);
+    const listener = createRunTimeOnMessageHandler(services({ setAutomationEnabled }));
+    const send = (message: unknown, sender: Partial<chrome.runtime.MessageSender>) => new Promise<unknown>(resolve => {
+      listener(message as any, sender as chrome.runtime.MessageSender, resolve);
+    });
+    const trusted = { id: "synthetic-extension", url: "chrome-extension://synthetic-extension/sidepanel.html" };
+
+    await expect(send({ type: "SET_AUTOMATION_ENABLED", inputs: { enabled: true } }, trusted))
+      .resolves.toEqual({ success: true });
+    await expect(send({ type: "SET_AUTOMATION_ENABLED", inputs: { enabled: false } }, trusted))
+      .resolves.toEqual({ success: true });
+    expect(setAutomationEnabled.mock.calls.map(([enabled]) => enabled)).toEqual([true, false]);
+
+    for (const sender of [
+      { id: "other-extension", url: "chrome-extension://other-extension/sidepanel.html" },
+      { id: "synthetic-extension", url: "chrome-extension://synthetic-extension/popup.html" },
+      { ...trusted, tab: { id: 8 } as any },
+    ]) {
+      await expect(send({ type: "SET_AUTOMATION_ENABLED", inputs: { enabled: true } }, sender))
+        .resolves.toEqual({ success: false, code: "NOT_AUTHORIZED" });
+    }
+    for (const inputs of [undefined, {}, { enabled: "true" }, { enabled: true, key: "settings" }]) {
+      await expect(send({ type: "SET_AUTOMATION_ENABLED", inputs }, trusted))
+        .resolves.toEqual({ success: false, code: "INVALID_INPUT" });
+    }
+    await expect(send({ type: "SET_AUTOMATION_ENABLED", inputs: { enabled: true }, key: "automationByUser" }, trusted))
+      .resolves.toEqual({ success: false, code: "INVALID_INPUT" });
+    expect(setAutomationEnabled).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  it("waits for exact-key StorageService persistence and returns bounded failure", async () => {
+    vi.stubGlobal("chrome", {
+      runtime: { id: "synthetic-extension", getURL: (path: string) => `chrome-extension://synthetic-extension${path}` },
+    });
+    let finishWrite!: () => void;
+    const get = vi.fn(async () => ({ automationByUser: false }));
+    const set = vi.fn(() => new Promise<void>(resolve => { finishWrite = resolve; }));
+    const storage = new StorageService(new BrowserApplicationStorageApi({ get, set } as any));
+    const listener = createRunTimeOnMessageHandler(services(storage));
+    const sender = { id: "synthetic-extension", url: "chrome-extension://synthetic-extension/sidepanel.html" } as chrome.runtime.MessageSender;
+    let response: unknown;
+    listener({ type: "SET_AUTOMATION_ENABLED", inputs: { enabled: true } } as any, sender, value => { response = value; });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(get).not.toHaveBeenCalled();
+    expect(set).toHaveBeenCalledWith({ automationByUser: true });
+    expect(response).toBeUndefined();
+    finishWrite();
+    await vi.waitFor(() => expect(response).toEqual({ success: true }));
+    expect(storage.getCachedStorage()).toEqual({ automationByUser: true });
+
+    const secret = "synthetic-storage-error-detail";
+    const failedStorage = new StorageService(new BrowserApplicationStorageApi({
+      get: vi.fn(async () => ({ automationByUser: true })),
+      set: vi.fn(async () => { throw new Error(secret); }),
+    } as any));
+    const failed = createRunTimeOnMessageHandler(services(failedStorage));
+    await new Promise<void>(resolve => failed(
+      { type: "SET_AUTOMATION_ENABLED", inputs: { enabled: false } } as any,
+      sender,
+      value => { expect(value).toEqual({ success: false, code: "STORAGE_WRITE_FAILED" }); resolve(); },
+    ));
+    expect(failedStorage.getCachedStorage()).toEqual({});
+    vi.unstubAllGlobals();
+  });
+
   it("passes external service success unchanged and preserves upload acknowledgement", async () => {
     const { port, requests, responses, duplicateResponses, roundTrip } = makeRuntime(services(undefined));
     const client = new ExternalServiceClient(port, 500);

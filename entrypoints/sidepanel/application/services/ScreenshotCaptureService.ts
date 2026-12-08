@@ -1,8 +1,5 @@
-import type {
-  BrowserScriptingPort,
-  BrowserTabsPort,
-  ExtensionStoragePort,
-} from "../../types/BrowserPorts";
+import type { BrowserTabsPort } from "../../types/BrowserPorts";
+import type { EvidenceClient } from "./EvidenceClient";
 
 const isRestrictedUrl = (url: string | undefined): boolean => {
   if (!url) return true;
@@ -24,15 +21,21 @@ export type ScreenshotCaptureResult =
 export class ScreenshotCaptureService {
   constructor(
     private readonly tabs: BrowserTabsPort,
-    private readonly scripting: BrowserScriptingPort,
-    private readonly storage: ExtensionStoragePort,
-    private readonly selector: (caseId: string, windowId: number) => unknown,
+    private readonly evidence: EvidenceClient,
+    private readonly isChromeExtension: boolean,
   ) { }
 
   async begin(caseId: string): Promise<ScreenshotCaptureResult> {
+    if (!this.isChromeExtension) {
+      return { success: false, error: "Screenshot capture is only available in the Chrome extension." };
+    }
+    if (typeof caseId !== "string" || !caseId.trim()) {
+      return { success: false, error: "A profile case is required." };
+    }
     const tab = await this.tabs.getActiveTab();
 
-    if (!tab?.id || tab.windowId == null) {
+    if (!tab || typeof tab.id !== "number" || !Number.isSafeInteger(tab.id) || tab.id < 0 ||
+        typeof tab.windowId !== "number" || !Number.isSafeInteger(tab.windowId) || tab.windowId < 0) {
       return {
         success: false,
         error: "No active tab found."
@@ -51,18 +54,10 @@ export class ScreenshotCaptureService {
       };
     }
 
-    await this.storage.set({
-      lastUnsavedProfileCase: {
-        id: caseId,
-        timestamp: Date.now(),
-      },
-    });
-
-    await this.scripting.executeInTab(
-      tab.id,
-      this.selector,
-      [caseId, tab.windowId],
-    );
+    const response = await this.evidence.beginCapture(caseId, { tabId: tab.id, windowId: tab.windowId });
+    if (response?.success !== true) {
+      return { success: false, error: response?.error || "Could not start screenshot capture." };
+    }
 
     return { success: true };
   }

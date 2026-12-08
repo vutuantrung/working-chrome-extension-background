@@ -124,11 +124,3 @@ export interface BrowserCookiesPort {
 export interface BrowserProxyPort {
   getCurrent(): Promise<any | null>;
 }
-
-export interface BrowserScriptingPort {
-  executeInTab<TArgs extends unknown[]>(
-    tabId: number,
-    func: (...args: TArgs) => unknown,
-    args: TArgs,
-  ): Promise<void>;
-}

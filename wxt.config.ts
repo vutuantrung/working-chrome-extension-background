@@ -13,7 +13,7 @@ export default defineConfig({
     description: "Lerna Lakes",
     content_security_policy: {
       extension_pages:
-        "script-src 'self'; object-src 'none'; connect-src 'self' https://facebook.com/ https://web.facebook.com/ https://www.facebook.com/ https://api.openai.com/ http://localhost:3002 http://localhost:5050 https://random123456.projectsys.org https://api-dev.groups-multi.org https://random123.projectsys.org https://dkpservices.intelsys.group https://services-delivery-dev.intelsys.group https://services-delivery-api.intelsys.group;",
+        "script-src 'self'; object-src 'none'; connect-src 'self' https://facebook.com/ https://web.facebook.com/ https://www.facebook.com/ https://www.google.com https://api.openai.com/ http://localhost:3002 http://localhost:5050 https://random123456.projectsys.org https://api-dev.groups-multi.org https://random123.projectsys.org https://dkpservices.intelsys.group https://services-delivery-dev.intelsys.group https://services-delivery-api.intelsys.group;",
     },
 
     permissions: [

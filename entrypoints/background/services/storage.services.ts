@@ -28,6 +28,11 @@ export class StorageService {
         return this.browserStorageApi.get(keys);
     }
 
+    async setAutomationEnabled(enabled: boolean): Promise<void> {
+        await this.browserStorageApi.set({ automationByUser: enabled });
+        this._cachedStorage.automationByUser = enabled;
+    }
+
     async getStorageCachedByKeys(keys: string[]): Promise<Partial<StorageData>> {
         if (!keys) return this._cachedStorage;
         const cache = this._cachedStorage as Record<string, any>;

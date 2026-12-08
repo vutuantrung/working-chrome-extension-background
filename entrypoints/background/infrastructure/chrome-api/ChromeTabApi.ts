@@ -82,9 +82,7 @@ export class ChromeTabApi implements IBrowserTabApi {
         });
     }
 
-    captureVisibleTab(options: ImageDetails): Promise<string>;
-    captureVisibleTab(options: ImageDetails, callback: (dataUrl: string) => void): void;
-    captureVisibleTab(options: ImageDetails, callback?: (dataUrl: string) => void): Promise<string> | void {
+    captureVisibleTab(windowId: number, options: ImageDetails): Promise<string> {
         let chromeOptions = {} as chrome.extensionTypes.ImageDetails;
         try {
             chromeOptions = options as chrome.extensionTypes.ImageDetails;
@@ -92,10 +90,7 @@ export class ChromeTabApi implements IBrowserTabApi {
             throw new Error("Failed to cast to Chrome options: " + error.message);
         }
 
-        if (callback) {
-            return chromeApi.tabs.captureVisibleTab(chromeOptions, callback);
-        }
-        return chromeApi.tabs.captureVisibleTab(chromeOptions);
+        return chromeApi.tabs.captureVisibleTab(windowId, chromeOptions);
     }
 
     update(tabId: number, properties: UpdateProperties): Promise<any>;

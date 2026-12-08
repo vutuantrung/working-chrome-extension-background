@@ -17,7 +17,6 @@ function makeServices() {
     browserTabs: empty as SidepanelBrowserDependencies["browserTabs"],
     browserCookies: empty as SidepanelBrowserDependencies["browserCookies"],
     browserProxy: empty as SidepanelBrowserDependencies["browserProxy"],
-    browserScripting: empty as SidepanelBrowserDependencies["browserScripting"],
   };
   return createApplicationServices({
     target: "chrome",

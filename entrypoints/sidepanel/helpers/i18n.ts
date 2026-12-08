@@ -68,7 +68,13 @@ const dictionary = {
     login_err_no_account: "No account is linked. Please add an account first.",
     login_err_no_cookie: "This account has no saved session. Please re-authenticate.",
     login_err_cookies_invalid: "The session for this account has expired or is invalid. Please log in again.",
-    login_err_unknown: "Login failed. Please contact support or try again.", greeting: "Hi"
+    login_err_unknown: "Login failed. Please contact support or try again.", greeting: "Hi",
+    proxyHealthUnknown: "Proxy status is unknown.", proxyHealthMismatch: "Proxy settings do not match the current configuration.",
+    proxyHealthControl: "Proxy settings are controlled elsewhere or cannot be changed here.", proxyHealthFailed: "Proxy check failed. Review proxy settings.",
+    proxyHealthRetrying: "Proxy check had a temporary issue. Retrying.", proxyHealthPassed: "Check passed. This checks one request only.",
+    proxyHealthUnexpected: "No proxy is required by the current configuration; proxy settings are present.",
+    proxyHealthNotRequired: "No proxy is required by the current configuration.", proxyHealthStale: "Proxy status is stale.",
+    proxyHealthLastCheck: "Last check:", proxyHealthLimitedEvidence: "This is a limited connectivity observation, not a network protection guarantee."
   },
   vi: {
     platformFacebook: "Facebook", platformYoutube: "YouTube", platformTiktok: "TikTok", platformThreads: "Threads", platformTelegram: "Telegram", platformTwitter: "Twitter", platformDiscord: "Discord", platformX: "X (Twitter)",
@@ -115,7 +121,13 @@ const dictionary = {
     login_err_no_account: "Không có tài khoản nào được liên kết. Vui lòng thêm tài khoản trước.",
     login_err_no_cookie: "Tài khoản này không có phiên đăng nhập đã lưu. Vui lòng xác thực lại.",
     login_err_cookies_invalid: "Phiên đăng nhập cho tài khoản này đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.",
-    login_err_unknown: "Đăng nhập thất bại. Vui lòng liên hệ hỗ trợ hoặc thử lại.", greeting: "Xin chào"
+    login_err_unknown: "Đăng nhập thất bại. Vui lòng liên hệ hỗ trợ hoặc thử lại.", greeting: "Xin chào",
+    proxyHealthUnknown: "Chưa xác định được trạng thái proxy.", proxyHealthMismatch: "Cài đặt proxy không khớp với cấu hình hiện tại.",
+    proxyHealthControl: "Cài đặt proxy do nơi khác kiểm soát hoặc không thể thay đổi tại đây.", proxyHealthFailed: "Kiểm tra proxy thất bại. Hãy kiểm tra cài đặt proxy.",
+    proxyHealthRetrying: "Kiểm tra proxy gặp sự cố tạm thời. Đang thử lại.", proxyHealthPassed: "Kiểm tra đã hoàn tất. Kết quả chỉ áp dụng cho một yêu cầu.",
+    proxyHealthUnexpected: "Cấu hình hiện tại không yêu cầu proxy nhưng vẫn có cài đặt proxy.",
+    proxyHealthNotRequired: "Cấu hình hiện tại không yêu cầu proxy.", proxyHealthStale: "Trạng thái proxy đã cũ.",
+    proxyHealthLastCheck: "Lần kiểm tra gần nhất:", proxyHealthLimitedEvidence: "Đây là quan sát kết nối giới hạn, không đảm bảo bảo vệ mạng."
 
   }
 }

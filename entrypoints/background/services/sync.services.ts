@@ -85,13 +85,13 @@ export class SyncService {
         if (hasEffectiveProxy) {
           const { httpProxy, httpsProxy } = helpers.proxy.getProxyEndpoints(proxyInfo);
           if (httpProxy || httpsProxy) {
-            this.proxyService.setProxy(
+            await this.proxyService.setProxy(
               httpProxy ?? undefined,
               httpsProxy ?? undefined,
             );
           }
         } else {
-          this.proxyService.clearProxy();
+          await this.proxyService.clearProxy();
         }
 
         try {
@@ -197,13 +197,13 @@ export class SyncService {
       if (hasEffectiveProxy) {
         const { httpProxy, httpsProxy } = helpers.proxy.getProxyEndpoints(proxyInfo);
         if (httpProxy || httpsProxy) {
-          this.proxyService.setProxy(
+          await this.proxyService.setProxy(
             httpProxy ?? undefined,
             httpsProxy ?? undefined,
           );
         }
       } else {
-        this.proxyService.clearProxy();
+        await this.proxyService.clearProxy();
       }
 
       try {

@@ -8,7 +8,6 @@ import {
 } from "./infrastructure/browser-initialization";
 import { createChromeSidepanelDependencies } from "./infrastructure/chrome/init";
 import { createWebSidepanelDependencies } from "./infrastructure/web/init";
-import screenshotSelector from "./infrastructure/chrome/screenshotSelector";
 import { ExtensionCommandService } from "./application/services/ExtensionCommandService";
 import { ExternalServiceClient } from "./application/services/ExternalServiceClient";
 import { AuthClient } from "./application/services/AuthClient";
@@ -16,6 +15,7 @@ import { PersonaClient } from "./application/services/PersonaClient";
 import { SocialAccountClient } from "./application/services/SocialAccountClient";
 import { SocialAccountResourceReader } from "./application/services/SocialAccountResourceReader";
 import { ScreenshotCaptureService } from "./application/services/ScreenshotCaptureService";
+import { EvidenceClient } from "./application/services/EvidenceClient";
 import { createSidepanelApi } from "./infrastructure/api";
 
 export interface ApplicationServicesOptions {
@@ -57,7 +57,9 @@ export function createApplicationServices(options: ApplicationServicesOptions = 
     socialAccountClient,
     socialAccountResourceReader: new SocialAccountResourceReader(socialAccountClient, deps.extensionStorage),
     screenshotCapture: new ScreenshotCaptureService(
-      deps.browserTabs, deps.browserScripting, deps.extensionStorage, screenshotSelector,
+      deps.browserTabs,
+      new EvidenceClient(deps.extensionRuntime),
+      browser.mode === "extension" && browser.target === "chrome",
     ),
     api: createSidepanelApi(externalServiceClient),
   };

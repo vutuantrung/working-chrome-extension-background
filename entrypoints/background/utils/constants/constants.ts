@@ -121,3 +121,4 @@ export const SEND_FB_PENDING_GROUPS_ALARM = "send_fb_pending_groups";
 
 export const FB_WEB_URL = "https://www.facebook.com/";
 export const FB_WEB_FAVICON = "https://www.facebook.com/favicon.ico";
+export const PROXY_HEALTH_CHECK_URL = "https://www.google.com/generate_204";

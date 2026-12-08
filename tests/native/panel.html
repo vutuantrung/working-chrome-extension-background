@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>BAC2.1 Native Screenshot Harness</title>
+    <style>
+      :root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+      body { margin: 0; padding: 16px; color: #172033; background: #f5f7fb; }
+      main { max-width: 480px; margin: 0 auto; }
+      h1 { margin: 0 0 6px; font-size: 19px; }
+      p { line-height: 1.45; }
+      .note { color: #475569; }
+      .card { margin: 14px 0; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: white; }
+      button { min-height: 40px; margin: 5px 5px 5px 0; padding: 8px 12px; border: 0; border-radius: 7px; color: white; background: #174ea6; font: inherit; cursor: pointer; }
+      button:disabled { background: #64748b; cursor: default; }
+      output { display: block; min-height: 22px; margin-top: 8px; overflow-wrap: anywhere; }
+      #preview { display: block; max-width: 100%; max-height: 420px; margin-top: 10px; border: 1px solid #94a3b8; }
+      [hidden] { display: none !important; }
+      @media (prefers-color-scheme: dark) {
+        body { color: #e2e8f0; background: #111827; }
+        .note { color: #cbd5e1; }
+        .card { border-color: #475569; background: #1f2937; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>BAC2.1 Native Screenshot Harness</h1>
+      <p class="note">Test-only extension page. It uses the production capture service and copied Background worker. It never signs in, calls the application API, or uploads evidence.</p>
+
+      <section class="card" aria-labelledby="target-heading">
+        <h2 id="target-heading">Local target</h2>
+        <p>Only <code>http://127.0.0.1:8765/A.html</code> and <code>/B.html</code> are eligible.</p>
+        <output id="target-observation" aria-live="polite">Checking the active tab…</output>
+        <button id="refresh-target" type="button">Refresh active target</button>
+      </section>
+
+      <section class="card" aria-labelledby="capture-heading">
+        <h2 id="capture-heading">Capture</h2>
+        <p>Case ID: <code>BAC21-SYNTH-001</code></p>
+        <button id="begin-capture" type="button" disabled>Start native capture</button>
+        <output id="capture-status" aria-live="polite">Waiting for a supported local fixture.</output>
+        <p class="note">A success response means selector initialization only. Close this Sidepanel with Chrome’s Sidepanel close control before selecting a region. Do not retry while an overlay may already exist.</p>
+      </section>
+
+      <section class="card" aria-labelledby="storage-heading">
+        <h2 id="storage-heading">Local synthetic result</h2>
+        <p id="storage-summary" aria-live="polite">No local result has been read yet.</p>
+        <button id="refresh-storage" type="button">Refresh local result</button>
+        <img id="preview" alt="Latest synthetic local screenshot preview" hidden>
+      </section>
+    </main>
+    <script type="module" src="native-test.js"></script>
+  </body>
+</html>

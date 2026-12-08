@@ -6,7 +6,6 @@ import { BrowserRuntimeAdapter } from "./BrowserRuntimeAdapter";
 import { BrowserTabsAdapter } from "./BrowserTabsAdapter";
 import { BrowserCookiesAdapter } from "./BrowserCookiesAdapter";
 import { BrowserProxyAdapter } from "./BrowserProxyAdapter";
-import { BrowserScriptingAdapter } from "./BrowserScriptingAdapter";
 
 export function createWebSidepanelDependencies(): SidepanelBrowserDependencies {
   return {
@@ -17,6 +16,5 @@ export function createWebSidepanelDependencies(): SidepanelBrowserDependencies {
     browserTabs: new BrowserTabsAdapter(),
     browserCookies: new BrowserCookiesAdapter(),
     browserProxy: new BrowserProxyAdapter(),
-    browserScripting: new BrowserScriptingAdapter(),
   };
 }

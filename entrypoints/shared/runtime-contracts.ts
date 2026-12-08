@@ -77,13 +77,27 @@ export type ExternalServiceRequest = {
 export type ExternalServiceResponse = unknown;
 
 export type ExtensionCommandRequest =
+  | { type: "EVIDENCE_BEGIN_CAPTURE"; inputs: { caseId: string; target: { tabId: number; windowId: number } } }
+  | { type: "SET_AUTOMATION_ENABLED"; inputs: { enabled: boolean } }
   | { type: "GET_SETTINGS" | "GET_USERINFO" | "START_PERIODIC_CHECK" | "CLEAR_DATA_AFTER_LOGOUT" | "GET_FB_ACCOUNT_CACHE" }
   | { type: "SET_SETTINGS"; inputs: { data: unknown } }
-  | { type: "SET_PROXY"; inputs: { extension_proxy: unknown } }
+  | { type: "SET_PROXY"; inputs: { extension_proxy: ProxyConfigInput } }
   | { type: "INITIALIZE_AFTER_LOGIN"; inputs: { extension_session: unknown; [key: string]: unknown } }
   | { type: "CANCEL_TASK"; inputs: { taskId: string } };
+/** Legacy SET_PROXY wire values retained; credentials and arbitrary API options are not part of the contract. */
+export type ProxyConfigInput = "system" | "" | false | 0 | null | undefined | { host?: string; port?: string | number; active?: boolean };
+export type ProxyCommandResponse =
+  | { success: true; initialized: boolean; updated: boolean; timestamp: string }
+  | { success: false; error: string; code: "INVALID_PROXY" | "NOT_AUTHORIZED" | "PROXY_APPLY_FAILED" | "PROXY_NOT_APPLIED"; timestamp: string };
 /** Command response shapes remain operation-specific, and several commands ignore the acknowledgement. */
 export type ExtensionCommandResponse<T = unknown> =
   | { success?: boolean; ok?: boolean; data?: T }
   | null
   | undefined;
+
+export type EvidenceBeginCaptureRequest = Extract<ExtensionCommandRequest, { type: "EVIDENCE_BEGIN_CAPTURE" }>;
+export type EvidenceBeginCaptureResponse = { success: true } | { success: false; error: string; code: string };
+export type SetAutomationEnabledRequest = Extract<ExtensionCommandRequest, { type: "SET_AUTOMATION_ENABLED" }>;
+export type SetAutomationEnabledResponse =
+  | { success: true }
+  | { success: false; code: "NOT_AUTHORIZED" | "INVALID_INPUT" | "STORAGE_WRITE_FAILED" };

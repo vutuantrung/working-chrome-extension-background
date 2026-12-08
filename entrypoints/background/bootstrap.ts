@@ -7,6 +7,7 @@ import { BrowserApplicationCookieApi } from "./services/cookie.api";
 import { BrowserApplicationDownloadApi } from "./services/download.api";
 import { BrowserApplicationRuntimeApi } from "./services/runtime.api";
 import { BrowserApplicationWindowApi } from "./services/window.api";
+import { BrowserApplicationSidePanelApi } from "./services/side-panel.api";
 
 import { ApplicationServices } from "./application-services";
 
@@ -19,6 +20,7 @@ import { ActionService } from "./services/action.services";
 import { DownloadService } from "./services/download.services";
 import { RuntimeService } from "./services/runtime.services";
 import { WindowService } from "./services/window.services";
+import { SidePanelService } from "./services/side-panel.services";
 import { SyncService } from "./services/sync.services";
 import { ScheduleService } from "./services/schedule.services";
 import { BrowserApplicationScriptingApi } from "./services/scripting.api";
@@ -53,6 +55,7 @@ export async function createApplicationServices(currentBrowser: "chrome" | "fire
     let applicationScheduleService = undefined;
     let applicationScriptingService = undefined;
     let applicationHttpService = undefined;
+    let applicationSidePanelService: SidePanelService | undefined;
 
     if (currentBrowser === "chrome") {
         const { ChromeTabApi } = (await import("./infrastructure/chrome-api/ChromeTabApi"));
@@ -84,6 +87,13 @@ export async function createApplicationServices(currentBrowser: "chrome" | "fire
 
         const { ChromeScriptingApi } = (await import("./infrastructure/chrome-api/ChromeScriptingApi"));
         applicationScriptingApi = new BrowserApplicationScriptingApi(new ChromeScriptingApi());
+
+        const sidePanelApi = typeof chrome !== "undefined" ? chrome.sidePanel : undefined;
+        if (sidePanelApi && typeof sidePanelApi.open === "function") {
+            applicationSidePanelService = new SidePanelService(new BrowserApplicationSidePanelApi({
+                openSidePanel: (windowId) => sidePanelApi.open({ windowId }),
+            }));
+        }
 
     } else if (currentBrowser === "firefox") {
         throw new Error("Firefox is not supported yet");
@@ -139,6 +149,7 @@ export async function createApplicationServices(currentBrowser: "chrome" | "fire
         sync: applicationSyncService,
         script: applicationScriptingService,
         http: applicationHttpService,
+        sidePanel: applicationSidePanelService,
     };
     applicationHttpService.observeUnauthorized({
         captureGeneration: () => shouldObserveUnauthorized() ? getAuthenticationGeneration() : undefined,

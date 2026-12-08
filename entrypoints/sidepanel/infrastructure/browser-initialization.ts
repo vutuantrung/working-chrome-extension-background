@@ -2,7 +2,6 @@ import type {
   AppStoragePort,
   BrowserCookiesPort,
   BrowserProxyPort,
-  BrowserScriptingPort,
   BrowserTabsPort,
   ExtensionRuntimePort,
   ExtensionStoragePort,
@@ -20,7 +19,6 @@ export interface SidepanelBrowserDependencies {
   browserTabs: BrowserTabsPort;
   browserCookies: BrowserCookiesPort;
   browserProxy: BrowserProxyPort;
-  browserScripting: BrowserScriptingPort;
 }
 
 export interface SidepanelBrowserInitialization {

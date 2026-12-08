@@ -16,7 +16,6 @@ function fakeDependencies(): SidepanelBrowserDependencies {
     browserTabs: empty as SidepanelBrowserDependencies["browserTabs"],
     browserCookies: empty as SidepanelBrowserDependencies["browserCookies"],
     browserProxy: empty as SidepanelBrowserDependencies["browserProxy"],
-    browserScripting: empty as SidepanelBrowserDependencies["browserScripting"],
   };
 }
 
@@ -94,16 +93,12 @@ describe("application service composition", () => {
     expect(first.browserTabs).toBe(dependencies.browserTabs);
     expect(first.browserCookies).toBe(dependencies.browserCookies);
     expect(first.browserProxy).toBe(dependencies.browserProxy);
-    expect(first.browserScripting).toBe(dependencies.browserScripting);
     const readerInternals = first.socialAccountResourceReader as unknown as { client: unknown; storage: unknown };
-    const screenshotInternals = first.screenshotCapture as unknown as {
-      tabs: unknown; scripting: unknown; storage: unknown;
-    };
+    const screenshotInternals = first.screenshotCapture as unknown as { tabs: unknown; evidence: unknown };
     expect(readerInternals.client).toBe(first.socialAccountClient);
     expect(readerInternals.storage).toBe(first.extensionStorage);
     expect(screenshotInternals.tabs).toBe(first.browserTabs);
-    expect(screenshotInternals.scripting).toBe(first.browserScripting);
-    expect(screenshotInternals.storage).toBe(first.extensionStorage);
+    expect(screenshotInternals.evidence).toBeDefined();
     expect(first.extensionCommands).not.toBe(second.extensionCommands);
     expect(first.socialAccountClient).not.toBe(second.socialAccountClient);
     expect(web).not.toHaveBeenCalled();

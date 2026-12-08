@@ -29,7 +29,8 @@ function AutomationTab({
   onSave,
   onEditJson,
 }: AutomationTabProps) {
-  const { extensionCommands, extensionStorage } = useApplicationServices();
+  const { extensionCommands, extensionStorage, isChromeExtensionEnvironment } = useApplicationServices();
+  const isGalleryMode = new URLSearchParams(globalThis.location?.search ?? "").get("gallery") === "1";
   const { t } = useTranslation();
   const [formData, setFormData] = useState({
     activatingAutomation: false,
@@ -256,9 +257,13 @@ function AutomationTab({
       };
 
       if (typeof formData.userActivatingAutomation === "boolean") {
-        await extensionStorage.set({
-          automationByUser: formData.userActivatingAutomation,
-        });
+        if (isChromeExtensionEnvironment && !isGalleryMode) {
+          await extensionCommands.setAutomationEnabled(formData.userActivatingAutomation);
+        } else {
+          await extensionStorage.set({
+            automationByUser: formData.userActivatingAutomation,
+          });
+        }
       }
 
       onSave(data);

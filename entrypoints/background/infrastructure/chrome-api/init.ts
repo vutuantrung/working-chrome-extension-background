@@ -61,6 +61,9 @@ export function registerListeners(applicationServices: ApplicationServices) {
     // PROXY HANDLERS
     // ========================================
     chrome.proxy.onProxyError.addListener(extensionHandlers.createOnProxyErrorHandler(applicationServices));
+    chrome.proxy.settings.onChange.addListener(() => {
+      void applicationServices.proxy?.handleProxySettingsChanged();
+    });
 
 
     // ========================================

@@ -186,7 +186,7 @@ async function alarmsOnAlarmHandlerInternal(
 
         // Invalidate cache before writing so subsequent reads get fresh data.
         applicationServices.storage?.clearStorageCache();
-        applicationServices.storage?.setStorageCached({ taskList });
+        await applicationServices.storage?.setStorageCached({ taskList });
       } finally {
         releaseLock();
       }

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleScreenshotCropped } from "../../entrypoints/background/handlers/eviden-collection";
 
 const validPayload = {
@@ -22,14 +22,16 @@ function setup() {
   const services: any = {
     sidePanel: { getBrowserApi: () => ({ openSidePanel }) },
     storage: { getStorageByKeys, setStorageCached },
+    tab: { getBrowserApi: () => ({ safeGet: vi.fn(async (tabId: number) => ({ id: tabId, windowId: 9, active: true, url: "https://example.invalid", status: "complete" })), query: vi.fn(async () => [{ id: 7, windowId: 9, active: true, url: "https://example.invalid", status: "complete" }]) }) },
   };
   return { order, sendResponse, openSidePanel, getStorageByKeys, setStorageCached, services };
 }
 
 describe("cropped screenshot handler payload boundary", () => {
+  beforeEach(() => vi.stubGlobal("chrome", { runtime: { id: "synthetic-extension" } }));
   it("preserves valid producer handoff, storage append, marker and acknowledgement order", async () => {
     const fixture = setup();
-    await handleScreenshotCropped(fixture.services, validPayload as any, fixture.sendResponse);
+    await handleScreenshotCropped(fixture.services, validPayload as any, { id: "synthetic-extension", tab: { id: 7, windowId: 9 } } as any, fixture.sendResponse);
 
     expect(fixture.openSidePanel).toHaveBeenCalledWith(9);
     expect(fixture.getStorageByKeys).toHaveBeenCalledWith(["screenshots_case-fixture"]);
@@ -59,7 +61,7 @@ describe("cropped screenshot handler payload boundary", () => {
   ])("rejects %s before side effects", async (_name, payload) => {
     const fixture = setup();
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    await handleScreenshotCropped(fixture.services, payload as any, fixture.sendResponse);
+    await handleScreenshotCropped(fixture.services, payload as any, { id: "synthetic-extension", tab: { id: 7, windowId: 9 } } as any, fixture.sendResponse);
 
     expect(fixture.sendResponse).toHaveBeenCalledTimes(1);
     expect(fixture.sendResponse).toHaveBeenCalledWith({ error: "Invalid screenshot payload" });
@@ -68,5 +70,18 @@ describe("cropped screenshot handler payload boundary", () => {
     expect(fixture.setStorageCached).not.toHaveBeenCalled();
     expect(errorSpy).not.toHaveBeenCalled();
     errorSpy.mockRestore();
+  });
+
+  it.each([
+    ["missing tab sender", { id: "synthetic-extension" }],
+    ["wrong extension sender", { id: "other-extension", tab: { id: 7, windowId: 9 } }],
+    ["window mismatch", { id: "synthetic-extension", tab: { id: 7, windowId: 10 } }],
+  ])("rejects %s before panel or storage effects", async (_name, sender) => {
+    const fixture = setup();
+    await handleScreenshotCropped(fixture.services, validPayload as any, sender as any, fixture.sendResponse);
+    expect(fixture.sendResponse).toHaveBeenCalledWith({ error: "Invalid screenshot payload" });
+    expect(fixture.openSidePanel).not.toHaveBeenCalled();
+    expect(fixture.getStorageByKeys).not.toHaveBeenCalled();
+    expect(fixture.setStorageCached).not.toHaveBeenCalled();
   });
 });

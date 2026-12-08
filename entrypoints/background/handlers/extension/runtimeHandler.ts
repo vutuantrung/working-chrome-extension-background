@@ -463,6 +463,8 @@ function runTimeOnMessageHandlerInternal(
       // SYSTEM REQUESTS
       case "GET_TAB_ID":
         return sendResponse?.({ success: true, tabId: sender.tab?.id });
+      case "EVIDENCE_BEGIN_CAPTURE":
+        return evidenCollectionHandlers.handleBeginCapture(applicationServices, message, sender, sendResponse);
       case "SET_SETTINGS":
         return applicationServices.storage?.handleSetSettings(message, sendResponse);
       case "GET_SETTINGS":
@@ -478,7 +480,17 @@ function runTimeOnMessageHandlerInternal(
       case "CLEAR_DATA_AFTER_LOGOUT":
         return handleClearDataAfterLogout(applicationServices, message, sendResponse);
       case "SET_PROXY":
+        if (!isTrustedProxyCommandSender(sender)) {
+          sendResponse?.({ success: false, error: "Unauthorized proxy command", code: "NOT_AUTHORIZED", timestamp: new Date().toISOString() });
+          return;
+        }
         return applicationServices.proxy?.handleProxy(message, sendResponse);
+      case "SET_AUTOMATION_ENABLED":
+        if (!isTrustedProxyCommandSender(sender)) {
+          sendResponse?.({ success: false, code: "NOT_AUTHORIZED" });
+          return;
+        }
+        return handleSetAutomationEnabled(applicationServices, message, sendResponse);
       case "SET_BADGE_TEXT":
         return handleSetBadgeText(applicationServices, message, sendResponse);
       case "CANCEL_TASK":
@@ -492,9 +504,9 @@ function runTimeOnMessageHandlerInternal(
       case "DOWNLOAD_IMAGE":
         return handleDownloadImage(applicationServices, message, sendResponse);
       case "CAPTURE_SCREENSHOT":
-        return evidenCollectionHandlers.handleCaptureScreenshot(applicationServices, sendResponse);
+        return evidenCollectionHandlers.handleCaptureScreenshot(applicationServices, sender, sendResponse);
       case "SCREENSHOT_CROPPED":
-        return evidenCollectionHandlers.handleScreenshotCropped(applicationServices, message, sendResponse);
+        return evidenCollectionHandlers.handleScreenshotCropped(applicationServices, message, sender, sendResponse);
       default:
         console.warn("[runTimeOnMessageHandler] Unhandled message type:", message.type,
         );
@@ -513,6 +525,49 @@ function runTimeOnMessageHandlerInternal(
   });
 
   return true;
+}
+
+async function handleSetAutomationEnabled(
+  applicationServices: ApplicationServices,
+  message: unknown,
+  sendResponse?: (response: unknown) => void,
+): Promise<void> {
+  if (!message || typeof message !== "object" || Array.isArray(message) ||
+      Object.keys(message).length !== 2 ||
+      !Object.prototype.hasOwnProperty.call(message, "type") ||
+      (message as { type?: unknown }).type !== "SET_AUTOMATION_ENABLED" ||
+      !Object.prototype.hasOwnProperty.call(message, "inputs")) {
+    sendResponse?.({ success: false, code: "INVALID_INPUT" });
+    return;
+  }
+  const inputs = (message as { inputs?: unknown }).inputs;
+  if (!inputs || typeof inputs !== "object" || Array.isArray(inputs) ||
+      Object.keys(inputs).length !== 1 || !Object.prototype.hasOwnProperty.call(inputs, "enabled") ||
+      typeof (inputs as { enabled?: unknown }).enabled !== "boolean") {
+    sendResponse?.({ success: false, code: "INVALID_INPUT" });
+    return;
+  }
+  if (!applicationServices.storage) {
+    sendResponse?.({ success: false, code: "STORAGE_WRITE_FAILED" });
+    return;
+  }
+  try {
+    await applicationServices.storage.setAutomationEnabled((inputs as { enabled: boolean }).enabled);
+    sendResponse?.({ success: true });
+  } catch {
+    sendResponse?.({ success: false, code: "STORAGE_WRITE_FAILED" });
+  }
+}
+
+function isTrustedProxyCommandSender(sender: chrome.runtime.MessageSender): boolean {
+  if (sender.id !== chrome.runtime.id || sender.tab || typeof sender.url !== "string") return false;
+  try {
+    const senderUrl = new URL(sender.url);
+    const extensionUrl = new URL(chrome.runtime.getURL("/"));
+    return senderUrl.origin === extensionUrl.origin && /\/sidepanel(?:\/|\.html|$)/i.test(senderUrl.pathname);
+  } catch {
+    return false;
+  }
 }
 
 export function createRunTimeOnInstalledHandler(applicationServices: ApplicationServices) {

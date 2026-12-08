@@ -21,3 +21,4 @@
 
 /* Global color-mode tokens and scoped dark component surfaces. */
 @import "./theme/color-mode.css";
+@import "./features/proxy-health.css";

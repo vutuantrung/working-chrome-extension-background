@@ -1,5 +1,5 @@
 import type { ExtensionRuntimePort } from "../../types/BrowserPorts";
-import type { ExtensionCommandRequest, ExtensionCommandResponse } from "../../../shared/runtime-contracts";
+import type { ExtensionCommandRequest, ExtensionCommandResponse, ProxyCommandResponse, ProxyConfigInput, SetAutomationEnabledResponse } from "../../../shared/runtime-contracts";
 
 export class ExtensionCommandService {
   constructor(private readonly runtime: ExtensionRuntimePort) { }
@@ -72,11 +72,24 @@ export class ExtensionCommandService {
   }
 
   async setProxy(extensionProxy: unknown, requireAcknowledgment = false): Promise<void> {
-    const response = await this.send<ExtensionCommandResponse>({
+    const response = await this.send<ProxyCommandResponse>({
       type: "SET_PROXY",
-      inputs: { extension_proxy: extensionProxy },
+      inputs: { extension_proxy: extensionProxy as ProxyConfigInput },
     });
     if (requireAcknowledgment && response?.success !== true) throw new Error("Proxy setup not acknowledged");
+  }
+
+  async setAutomationEnabled(enabled: boolean): Promise<void> {
+    try {
+      const response = await this.send<SetAutomationEnabledResponse>({
+        type: "SET_AUTOMATION_ENABLED",
+        inputs: { enabled },
+      });
+      if (response?.success === true) return;
+    } catch {
+      // Keep transport failures bounded at the UI boundary.
+    }
+    throw new Error("Automation setting was not saved");
   }
 
   async getFacebookAccountCache<T = any>(): Promise<T | null> {

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "wxt",
+    "dev:sidepanel-preview": "./node_modules/.pnpm/node_modules/.bin/vite --config vite.dev-preview.config.ts --host 127.0.0.1 --port 4174 --strictPort",
     "dev:firefox": "wxt -b firefox",
     "build": "wxt build",
     "build:firefox": "wxt build -b firefox",

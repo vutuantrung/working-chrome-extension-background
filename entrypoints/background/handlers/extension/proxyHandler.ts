@@ -11,13 +11,14 @@ export function onProxyErrorHandlerInternal(
     try {
         const now = Date.now();
         // Throttle storage writes to avoid spam.
-        if (!applicationServices.proxy?.getLastProxyErrorWriteAt()) return;
-        if (now - applicationServices.proxy.getLastProxyErrorWriteAt() < 3000) return;
+        const lastWriteAt = applicationServices.proxy?.getLastProxyErrorWriteAt() ?? 0;
+        if (lastWriteAt > 0 && now - lastWriteAt < 3000) return;
         applicationServices.proxy?.setLastProxyErrorWriteAt(now);
 
         // Only mark error when proxy is actually in fixed_servers mode.
         const proxyApi: any = applicationServices?.proxy?.getProxySettings();
         if (!proxyApi?.get) {
+            void applicationServices.proxy?.handleProxySettingsChanged();
             applicationServices.proxy?.storeProxyData({
                 state: "error",
                 updatedAt: now,
@@ -30,9 +31,12 @@ export function onProxyErrorHandlerInternal(
             return;
         }
 
+        const generation = applicationServices.proxy?.getProxyHealthGeneration();
+        const observationToken = applicationServices.proxy?.getProxyHealthObservationToken();
         proxyApi.get({ incognito: false }, (current: any) => {
             const value = current?.value;
             if (value?.mode !== "fixed_servers") return;
+            void applicationServices.proxy?.recordProxyHealthErrorEvent(current, generation, observationToken);
 
             applicationServices.proxy?.storeProxyData({
                 state: "error",

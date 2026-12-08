@@ -19,6 +19,40 @@ node tests/sidepanel/runtime-harness/runner.mjs lifecycle
 
 The runner waits for mounted/completion signals, applies bounded waits, captures page errors, console errors, failed requests, Playwright browser logs and runner stderr, then awaits snapshots before closing Chrome. It instruments actual ApplicationServicesProvider, AuthContext, AppRoutes, BottomNav, TaskMonitorTab and AutomationPage. Browser/storage/runtime dependencies and state are synthetic. Non-local requests are blocked.
 
+## Composition mode (ATS2.1.1 candidate; execution not authorized here)
+
+The additive `composition` mode dynamically loads the actual Sidepanel service factory, calls `initializeUiPreferences` before mounting, and renders the actual `App` inside the actual `ApplicationServicesProvider` and `StrictMode`. It supplies seven synthetic browser dependencies through `browserFactories`; it does not select the production Chrome or Web adapters. The existing `smoke`, intentional `failure`, and `lifecycle` paths remain separate.
+
+Candidate invocation, only after separate execution approval and accepted process isolation:
+
+```sh
+node tests/sidepanel/runtime-harness/runner.mjs composition
+node tests/sidepanel/runtime-harness/runner.mjs composition UI01
+```
+
+The default composition run sequences UI01–UI08 in fresh page documents. UI01 covers anonymous LoginPage; UI02 restored SettingsPage; UI03 actual login success and SelectPersona; UI04 login failure without an auth transition; UI05 actual logout and fixture-local durable clearing; UI06 unknown runtime denial; UI07 seven forbidden-effect probes; UI08 a pending App-originated auto-login response held by the synthetic transport until after App unmount. UI08 records held, released, delivered, suppressed, settled and pending counts, compares sanitized durable/UI state shapes, then checks listener cleanup and post-unsubscribe delivery. The consumer receives the released anonymous response after unmount; the harness observes the detached root and fixture state but does not prove all production consumer continuations or native lifecycle behavior.
+
+The composition controller owns expected negative probes by fixed probe ID and expected effect. The first unexpected operation latches a sanitized fatal cause before a fixture mutation, signals the runner, prevents later scenario progression, and routes termination through idempotent App unmount/timer restoration plus browser-context and browser close attempts bounded to 1,000 ms each. Cleanup failures are tracked separately and do not clear or replace the original cause. This is cooperative fixture control: it cannot preempt synchronous JavaScript or establish process/OS isolation. Existing operation attribution is scenario/key based where the caller cannot be proven; those entries are explicitly marked unknown/inferred. Fake Background response writes/removals are distinguished from App writes. Logs contain operation/key names and value shapes only; they must never contain the fixture password sentinel, credential values, session values, storage values or request URLs.
+
+### Default-deny probes
+
+Each deliberate probe is controller-owned and expects one rejection/block record and zero successful effects. An application-originated denied effect is a separate violation and stops later scenarios.
+
+| Probe | Operation |
+|---|---|
+| UI06-P01 | Unknown runtime discriminant |
+| UI07-P01 | Tab creation |
+| UI07-P02 | Cookie set |
+| UI07-P03 | External service request |
+| UI07-P04 | `fetch` |
+| UI07-P05 | `XMLHttpRequest` |
+| UI07-P06 | `WebSocket` |
+| UI07-P07 | `window.open` |
+
+Page shims, request interception and fake ports are defense in depth. They do **not** establish OS/process-level isolation. ATS-F03/F04 remain execution blockers until an owner-reviewed policy denies IPv4/IPv6/DNS and host IPC/proxy escape, binds descendant processes, verifies Chromium before application scripts, uses a disposable profile, and remains active through cleanup. Browser interception alone is insufficient. Do not use the composition mode until the exact final source/toolchain identities and the authorized process boundary have been independently verified. ATS-F01 remains OPEN — DEFERRED; ATS-F02 remains OPEN; ATS-F03/F04 remain OPEN — EXECUTION BLOCKER; CD-AC04 remains PARTIAL; ATS-R06 remains GAP. The static R1 candidate does not itself establish runtime, compilation, isolation, regression, or native correctness and requires separate review and approval.
+
+No command in this implementation phase is authorized for execution. Runtime, compilation, isolation, regression and native behavior are unverified by static source changes.
+
 `automation-event` begins with a minimal non-null disabled settings object and synthetic anonymous user info. It waits conditionally for both service reads and a React Profiler commit, observes the disabled UI, emits a safe settings event, then requires the Automation control heading to appear. The separate `automation-page` scenario keeps the 300 ms timeout pending until unmount. Both scenarios retain StrictMode, resource cleanup and stale-event checks.
 
 ## Executable local extension diagnostics (T01–T04)

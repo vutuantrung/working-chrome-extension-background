@@ -1,4 +1,5 @@
 import { FacebookUserFollowData, FacebookUserFriendData, Result } from "@/entrypoints/background/utils/parsers/types";
+import type { ProxyHealthSnapshotV1 } from "../../shared/proxy-health-contracts";
 
 export type Platform = "facebook" | "tiktok" | "x" | "threads" | "youtube";
 
@@ -223,6 +224,7 @@ export interface StorageData {
   /** Dynamic schedule interval (in minutes) for SYNC_FB_JOINED_GROUPS_ALARM, sourced from API joinedGroupScheduleTime. */
   joinedGroupScheduleTime?: number;
   proxyHealth?: ProxyHealth;
+  proxyHealthV2?: ProxyHealthSnapshotV1;
 }
 
 export interface Message {

@@ -86,34 +86,32 @@ describe("business service contracts", () => {
     await expect(reader.read()).rejects.toMatchObject({ code: "ACCOUNT_SOURCE_CHANGED" });
   });
 
-  it("records pending case before exact selector injection and rejects unsafe tabs", async () => {
-    const selector = (caseId: string, windowId: number) => ({ caseId, windowId });
+  it("preserves request-time target and rejects unsafe tabs before remote initialization", async () => {
     const tab = { id: 7, windowId: 9, url: "https://example.invalid", status: "complete" };
     const tabs: any = { getActiveTab: vi.fn(async () => tab) };
-    const scripting: any = { executeInTab: vi.fn(async () => {}) };
-    const storage: any = { set: vi.fn(async () => {}) };
-    const service = new ScreenshotCaptureService(tabs, scripting, storage, selector);
+    const rt = runtime({ success: true });
+    const evidence = new (await import("../../entrypoints/sidepanel/application/services/EvidenceClient")).EvidenceClient(rt);
+    const service = new ScreenshotCaptureService(tabs, evidence, true);
     expect(await service.begin("case-fixture")).toEqual({ success: true });
-    expect(storage.set).toHaveBeenCalledWith(expect.objectContaining({ lastUnsavedProfileCase: expect.objectContaining({ id: "case-fixture" }) }));
-    expect(scripting.executeInTab).toHaveBeenCalledWith(7, selector, ["case-fixture", 9]);
+    expect(rt.sendMessage).toHaveBeenCalledWith({ type: "EVIDENCE_BEGIN_CAPTURE", inputs: { caseId: "case-fixture", target: { tabId: 7, windowId: 9 } } });
     tabs.getActiveTab.mockResolvedValueOnce({ ...tab, url: "chrome://settings" });
     expect((await service.begin("case-fixture")).success).toBe(false);
-    expect(scripting.executeInTab).toHaveBeenCalledTimes(1);
+    expect(rt.sendMessage).toHaveBeenCalledTimes(1);
   });
 
-  it("preserves the original injection failure and does not remove an ambiguous timestamp marker", async () => {
+  it("propagates runtime transport failure and makes Preview non-native", async () => {
     const failure = new Error("synthetic injection failure");
-    const selector = (caseId: string, windowId: number) => ({ caseId, windowId });
     const tab = { id: 7, windowId: 9, url: "https://example.invalid", status: "complete" };
     const tabs: any = { getActiveTab: vi.fn(async () => tab) };
-    const scripting: any = { executeInTab: vi.fn(async () => { throw failure; }) };
-    const storage: any = { set: vi.fn(async () => {}), remove: vi.fn(async () => {}) };
-    const service = new ScreenshotCaptureService(tabs, scripting, storage, selector);
+    const rt = runtime(null);
+    rt.sendMessage.mockRejectedValueOnce(failure);
+    const evidence = new (await import("../../entrypoints/sidepanel/application/services/EvidenceClient")).EvidenceClient(rt);
+    const service = new ScreenshotCaptureService(tabs, evidence, true);
 
     await expect(service.begin("case-fixture")).rejects.toBe(failure);
-    expect(storage.set).toHaveBeenCalledWith({ lastUnsavedProfileCase: expect.objectContaining({ id: "case-fixture" }) });
-    expect(storage.remove).not.toHaveBeenCalled();
-    expect(scripting.executeInTab).toHaveBeenCalledWith(7, selector, ["case-fixture", 9]);
+    const preview = new ScreenshotCaptureService(tabs, evidence, false);
+    expect(await preview.begin("case-fixture")).toMatchObject({ success: false });
+    expect(rt.sendMessage).toHaveBeenCalledTimes(1);
   });
 
   it("keeps extension commands and external service legacy envelopes", async () => {
@@ -127,6 +125,35 @@ describe("business service contracts", () => {
     const external = new ExternalServiceClient(rt);
     await external.request("getPersonas", { page: 1 });
     expect(rt.sendMessage).toHaveBeenLastCalledWith({ type: "CALL_EXTERNAL_SERVICE", inputs: { serviceName: "getPersonas", body: { page: 1 } } });
+  });
+
+  it("keeps required proxy acknowledgement behavior and ignores non-required failures", async () => {
+    const rt = runtime({ success: false, code: "PROXY_APPLY_FAILED" });
+    const commands = new ExtensionCommandService(rt);
+
+    await expect(commands.setProxy({ host: "proxy.synthetic.invalid", port: "8080" }, false)).resolves.toBeUndefined();
+    await expect(commands.setProxy({ host: "proxy.synthetic.invalid", port: "8080" }, true))
+      .rejects.toThrow("Proxy setup not acknowledged");
+    expect(rt.sendMessage).toHaveBeenCalledTimes(2);
+    expect(rt.sendMessage).toHaveBeenNthCalledWith(1, {
+      type: "SET_PROXY",
+      inputs: { extension_proxy: { host: "proxy.synthetic.invalid", port: "8080" } },
+    });
+  });
+
+  it("awaits and validates the bounded automation persistence acknowledgement", async () => {
+    const rt = runtime({ success: true });
+    const commands = new ExtensionCommandService(rt);
+    await commands.setAutomationEnabled(false);
+    expect(rt.sendMessage).toHaveBeenCalledWith({
+      type: "SET_AUTOMATION_ENABLED",
+      inputs: { enabled: false },
+    });
+
+    rt.sendMessage.mockResolvedValueOnce({ success: false, code: "STORAGE_WRITE_FAILED" });
+    await expect(commands.setAutomationEnabled(true)).rejects.toThrow("Automation setting was not saved");
+    rt.sendMessage.mockRejectedValueOnce(new Error("synthetic transport detail"));
+    await expect(commands.setAutomationEnabled(true)).rejects.toThrow("Automation setting was not saved");
   });
 
   it("preserves proxy precedence for extension-config and persona modes", () => {

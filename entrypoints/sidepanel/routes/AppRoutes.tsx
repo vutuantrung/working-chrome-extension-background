@@ -31,6 +31,7 @@ import UnsupportedPlatform from "../components/modal/UnsupportedPlatform";
 import AutomationPage from "../pages/automation/AutomationPage";
 import { StorageChangeMap } from "../types/BrowserPorts";
 import { FaCog, FaUser, FaSignOutAlt, FaSyncAlt } from "../assets/constants/icons";
+import { ProxyHealthStatus } from "../components/ProxyHealthStatus";
 
 function Navigation() {
   const { browserProxy, browserTabs, extensionStorage } = useApplicationServices();
@@ -40,6 +41,7 @@ function Navigation() {
   const [restarting, setRestarting] = useState(false);
   const [proxyMatchesExtension, setProxyMatchesExtension] = useState(false);
   const [proxyHealth, setProxyHealth] = useState<any>(null);
+  const [proxyHealthV2, setProxyHealthV2] = useState<unknown>(null);
 
   const { t } = useTranslation();
 
@@ -73,12 +75,15 @@ function Navigation() {
       if (!mounted || area !== "local") return;
       if (changes.proxyHealth)
         setProxyHealth(changes.proxyHealth.newValue ?? null);
+      if (changes.proxyHealthV2)
+        setProxyHealthV2(changes.proxyHealthV2.newValue ?? null);
     };
     const unsubscribeStorage = extensionStorage.subscribe(onStorageChanged);
     const load = async () => {
       if (!mounted) return;
-      const result = await extensionStorage.get(["proxyHealth"]);
+      const result = await extensionStorage.get(["proxyHealth", "proxyHealthV2"]);
       setProxyHealth(result?.proxyHealth ?? null);
+      setProxyHealthV2(result?.proxyHealthV2 ?? null);
     };
     load();
 
@@ -182,6 +187,7 @@ function Navigation() {
               <FaSyncAlt />
             </button>
           )}
+          <ProxyHealthStatus value={proxyHealthV2} />
         </div>
       </div>
     </div>
