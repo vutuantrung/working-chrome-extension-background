@@ -163,6 +163,7 @@ function Navigation() {
             <span className="user-name-display">{user?.name}</span>
           </div>
         </div>
+        <ProxyHealthStatus value={proxyHealthV2} />
         <div className="nav-actions">
           <button
             type="button"
@@ -187,7 +188,6 @@ function Navigation() {
               <FaSyncAlt />
             </button>
           )}
-          <ProxyHealthStatus value={proxyHealthV2} />
         </div>
       </div>
     </div>

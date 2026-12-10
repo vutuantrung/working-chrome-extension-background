@@ -105,6 +105,11 @@ function EvidenStudio({ platform }: EvidenStudioProps) {
     }
   }
 
+  const handleCaseSelect = (newCase: ProfileCase) => {
+    setSelectedCase(newCase)
+    setIsOpenSidebar(false)
+  }
+
   return (
     <div className="eviden-studio-page">
 
@@ -119,16 +124,15 @@ function EvidenStudio({ platform }: EvidenStudioProps) {
           profileCases={profileCases}
           defaultCase={defaultCase}
           isOpen={isOpenSidebar}
-          onToggle={() => setIsOpenSidebar(!isOpenSidebar)}
           selectedCase={selectedCase}
-          onSelect={(newCase) => setSelectedCase(newCase)}
+          onSelect={handleCaseSelect}
           setFilter={(filter) => setFilter(filter)}
         />
         <CaseDetail
           setDefaultCase={setDefaultCase}
           selectedCase={selectedCase}
           sidebarOpen={isOpenSidebar}
-          onOpenSidebar={() => setIsOpenSidebar(true)}
+          onCloseDetail={() => setIsOpenSidebar(true)}
           onSaved={handleSave}
         />
       </div>

@@ -42,7 +42,7 @@ const formatted = (value: number) => new Intl.NumberFormat("en-US").format(value
 
 function PostChart({ data }: { data: PostPoint[] }) {
   const gradientId = useId().replace(/:/g, "");
-  const left = 42, top = 16, width = 650, height = 200, bottom = top + height;
+  const left = 80, top = 16, width = 612, height = 200, bottom = top + height;
   const counts = data.map((point) => point.count);
   const min = Math.floor((Math.min(...counts) - 20) / 20) * 20;
   const max = Math.ceil((Math.max(...counts) + 20) / 20) * 20;
@@ -55,7 +55,7 @@ function PostChart({ data }: { data: PostPoint[] }) {
     <div className="dashboard-chart-scroll">
       <svg className="dashboard-chart" viewBox="0 0 720 270" role="img" aria-label={`Post count increased from ${formatted(counts[0])} to ${formatted(counts[counts.length - 1])}`}>
         <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#B90B2F" stopOpacity=".19" /><stop offset="100%" stopColor="#B90B2F" stopOpacity="0" /></linearGradient></defs>
-        {yTicks.map((tick) => <g key={tick}><line x1={left} x2={left + width} y1={scaleY(tick)} y2={scaleY(tick)} stroke="var(--dashboard-grid-line, #e9edf2)" strokeDasharray="4 5" /><text x={left - 9} y={scaleY(tick) + 4} textAnchor="end" className="dashboard-chart-label">{formatted(Math.round(tick))}</text></g>)}
+        {yTicks.map((tick) => <g key={tick}><line x1={left} x2={left + width} y1={scaleY(tick)} y2={scaleY(tick)} stroke="var(--dashboard-grid-line, #e9edf2)" strokeDasharray="4 5" /><text x={left - 8} y={scaleY(tick) + 4} textAnchor="end" className="dashboard-chart-label">{formatted(Math.round(tick))}</text></g>)}
         <path d={fillPath} fill={`url(#${gradientId})`} />
         <path d={path} fill="none" stroke="#B90B2F" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
         <circle cx={points[points.length - 1].x} cy={points[points.length - 1].y} r="5" fill="#B90B2F" stroke="var(--dashboard-point-outline, #ffffff)" strokeWidth="3" />

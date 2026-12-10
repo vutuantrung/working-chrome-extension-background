@@ -2,7 +2,7 @@ import { useTranslation } from "../../helpers/i18n";
 import "../../assets/css/components/CaseDetail.css";
 import "../../assets/css/features/eviden-studio.css";
 import { useState, useEffect, useRef } from "react";
-import { LuPanelLeftOpen } from "../../assets/constants/icons";
+import { FaTimes } from "../../assets/constants/icons";
 import { IoPersonOutline } from "../../assets/constants/icons";
 import { IoIosLink } from "../../assets/constants/icons";
 import { FaCheckCircle } from "../../assets/constants/icons";
@@ -19,7 +19,7 @@ interface CaseDetailProps {
   selectedCase: ProfileCase;
   setDefaultCase: React.Dispatch<React.SetStateAction<ProfileCase>>;
   sidebarOpen: boolean;
-  onOpenSidebar: () => void;
+  onCloseDetail: () => void;
   onSaved?: (updatedCase: ProfileCase, currentCase: ProfileCase) => void;
 }
 
@@ -27,7 +27,7 @@ function CaseDetail({
   selectedCase,
   sidebarOpen,
   setDefaultCase,
-  onOpenSidebar,
+  onCloseDetail,
   onSaved
 }: CaseDetailProps) {
   const { t } = useTranslation();
@@ -62,16 +62,16 @@ function CaseDetail({
   return (
     <div className="case-detail custom-scroll">
 
-      {!sidebarOpen && (
-        <div className="case-detail__toolbar" aria-label={t("caseNavigation")}>
-          <button onClick={onOpenSidebar} aria-label={t("openCaseSidebar")} title={t("openCaseSidebar")} className="case-detail__open-sidebar-button">
-            <LuPanelLeftOpen size={18} />
-          </button>
-        </div>
-      )}
-
       <section className="case-detail__information" aria-label={t("caseInformation")}>
         <div className="case-detail__form">
+          <div className="case-detail__detail-heading-row">
+            <h2 className="case-detail__detail-heading">{t("caseDetailHeading")}</h2>
+            {!sidebarOpen && (
+              <button type="button" onClick={onCloseDetail} aria-label={t("closeCaseDetail")} title={t("closeCaseDetail")} className="case-detail__open-sidebar-button case-detail__close-detail-button">
+                <FaTimes size={18} />
+              </button>
+            )}
+          </div>
           <div className="case-detail__form-field case-detail__form-field--name">
             <label className="case-detail__field-label" htmlFor="case-name">{t("caseName")} <span className="case-detail__required">*</span></label>
             <div className="case-detail__input-shell case-detail__input-shell--identity">

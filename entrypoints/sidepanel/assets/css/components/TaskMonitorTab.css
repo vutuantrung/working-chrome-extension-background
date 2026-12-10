@@ -89,3 +89,253 @@
     border-radius: 4px;
   }
 }
+
+/* Automation Monitor presentation refinements stay scoped to this feature. */
+.task-monitor-container .monitor-header {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.task-monitor-container .task-section {
+  margin-bottom: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.task-monitor-container .section-header {
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom-color: var(--color-border-subtle);
+  font-size: var(--font-size-md);
+}
+
+.task-monitor-container .task-card {
+  min-width: 0;
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.task-monitor-container .task-card:hover {
+  box-shadow: 0 2px 8px rgba(20, 25, 38, 0.06);
+}
+
+.task-monitor-container .task-header {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.task-monitor-container .task-info {
+  min-width: 0;
+}
+
+.task-monitor-container .task-name {
+  margin-bottom: 6px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.task-monitor-container .task-meta {
+  min-width: 0;
+  align-items: center;
+  gap: 6px 8px;
+  line-height: 1.4;
+}
+
+.task-monitor-container .task-meta > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.task-monitor-container .task-actions {
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+.task-monitor-container .stop-btn {
+  min-height: 32px;
+  white-space: nowrap;
+}
+
+.task-monitor-container .task-status-badge,
+.task-monitor-container .task-priority-badge {
+  min-height: 26px;
+  padding-right: 9px;
+  padding-left: 9px;
+  border-radius: 7px;
+  line-height: 1.2;
+}
+
+/* Summary values are aggregates (including canceled tasks in Completed),
+   so labels—not status-colored totals—carry their meaning. */
+.task-monitor-container .stat-value--running,
+.task-monitor-container .stat-value--pending,
+.task-monitor-container .stat-value--completed,
+.task-monitor-container .stat-value--history {
+  color: var(--color-text-base);
+}
+
+/* Task status and priority remain textual; color provides secondary grouping. */
+.task-monitor-container .task-status-badge--running {
+  color: #0369a1;
+  background: #e0f2fe;
+  border-color: #bae6fd;
+}
+
+.task-monitor-container .task-status-badge--pending {
+  color: #a16207;
+  background: #fef3c7;
+  border-color: #fde68a;
+}
+
+.task-monitor-container .task-status-badge--finished {
+  color: #047857;
+  background: #d1fae5;
+  border-color: #a7f3d0;
+}
+
+.task-monitor-container .task-status-badge--canceled {
+  color: #4b5563;
+  background: #f3f4f6;
+  border-color: #d1d5db;
+}
+
+.task-monitor-container .task-priority-badge {
+  background: transparent;
+}
+
+.task-monitor-container .task-priority-badge--low {
+  color: #4b5563;
+  border-color: #d1d5db;
+}
+
+.task-monitor-container .task-priority-badge--medium {
+  color: #0369a1;
+  border-color: #7dd3fc;
+}
+
+.task-monitor-container .task-priority-badge--high {
+  color: #a16207;
+  border-color: #fbbf24;
+}
+
+.task-monitor-container .task-priority-badge--urgent {
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.task-monitor-container .task-details {
+  display: grid;
+  gap: 2px;
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+.task-monitor-container .detail-row {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.task-monitor-container .detail-label,
+.task-monitor-container .detail-value {
+  min-width: 0;
+}
+
+.task-monitor-container .detail-value {
+  text-align: right;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.task-monitor-container .task-result {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+html[data-color-mode="dark"] .automation-tab-container.task-monitor-container .task-section {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+html[data-color-mode="dark"] .task-monitor-container .task-status-badge--running {
+  color: #91c7ff;
+  background: #193653;
+  border-color: #315b7e;
+}
+
+html[data-color-mode="dark"] .task-monitor-container .task-status-badge--pending {
+  color: #f6c783;
+  background: #46331d;
+  border-color: #6a4d2e;
+}
+
+html[data-color-mode="dark"] .task-monitor-container .task-status-badge--finished {
+  color: #7ce2b0;
+  background: #193b2f;
+  border-color: #276149;
+}
+
+html[data-color-mode="dark"] .task-monitor-container .task-status-badge--canceled {
+  color: #c3cbd8;
+  background: #303846;
+  border-color: #4b5563;
+}
+
+html[data-color-mode="dark"] .task-monitor-container .task-priority-badge--low {
+  color: #cbd5e1;
+  border-color: #64748b;
+}
+
+html[data-color-mode="dark"] .task-monitor-container .task-priority-badge--medium {
+  color: #91c7ff;
+  border-color: #3f6686;
+}
+
+html[data-color-mode="dark"] .task-monitor-container .task-priority-badge--high {
+  color: #f6c783;
+  border-color: #6a4d2e;
+}
+
+html[data-color-mode="dark"] .task-monitor-container .task-priority-badge--urgent {
+  color: #ff9cab;
+  border-color: #7b3c4b;
+}
+
+@media (max-width: 480px) {
+  .task-monitor-container .task-card {
+    padding: 10px;
+  }
+
+  .task-monitor-container .task-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .task-monitor-container .task-info {
+    flex: 1 1 100%;
+  }
+
+  .task-monitor-container .task-actions {
+    margin-left: auto;
+  }
+
+  .task-monitor-container .detail-row {
+    grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .task-monitor-container .detail-value {
+    text-align: left;
+  }
+}

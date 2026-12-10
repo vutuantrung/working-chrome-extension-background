@@ -430,3 +430,172 @@ html[data-color-mode="dark"] .platform-select--switch .platform-select__label { 
 html[data-color-mode="dark"] .platform-select--switch .platform-select__action { color: #c4cede; }
 html[data-color-mode="dark"] .platform-select--switch .platform-select__card--current .platform-select__action { background: #532d3c; color: #ffafc0; }
 html[data-color-mode="dark"] .platform-select--switch .platform-select__coming-soon { background: #303d50; color: #c4cede; }
+
+/* Shared dark-mode compatibility for active workspace chrome. */
+html[data-color-mode="dark"] .workspace-page-header h1,
+html[data-color-mode="dark"] .dashboard-page .dashboard-heading h1,
+html[data-color-mode="dark"] .automation-page-heading h2,
+html[data-color-mode="dark"] .eviden-studio-page .workspace-page-header h1 {
+  color: var(--color-text-title);
+}
+
+html[data-color-mode="dark"] .workspace-page-header__eyebrow {
+  color: var(--color-primary-light);
+}
+
+html[data-color-mode="dark"] .bottom-nav {
+  background: var(--color-bg-card);
+  border-color: var(--color-border-subtle);
+  box-shadow: none;
+}
+
+html[data-color-mode="dark"] .bottom-nav__item {
+  color: var(--color-text-secondary);
+}
+
+html[data-color-mode="dark"] .bottom-nav__item:hover,
+html[data-color-mode="dark"] .bottom-nav__item--active {
+  background: var(--color-bg-subtle);
+  color: var(--color-primary-light);
+}
+
+html[data-color-mode="dark"] .bottom-nav__item--active::before {
+  background: var(--color-primary-light);
+}
+
+html[data-color-mode="dark"] .global-version-footer {
+  background: var(--color-bg-card);
+  border-color: var(--color-border-subtle);
+  color: var(--color-text-muted);
+}
+
+html[data-color-mode="dark"] .modern-settings-btn,
+html[data-color-mode="dark"] .modern-logout-btn {
+  background: var(--color-bg-subtle);
+  border-color: var(--color-border-dark);
+  color: var(--color-text-base);
+}
+
+html[data-color-mode="dark"] .modern-settings-btn:hover,
+html[data-color-mode="dark"] .modern-settings-btn.is-active,
+html[data-color-mode="dark"] .modern-logout-btn:hover:not(:disabled) {
+  background: var(--color-primary-bg-hover);
+  border-color: var(--color-primary-border);
+  color: var(--color-primary-light);
+}
+
+html[data-color-mode="dark"] .modern-settings-btn:disabled,
+html[data-color-mode="dark"] .modern-logout-btn:disabled {
+  color: var(--color-text-muted);
+  opacity: 0.6;
+}
+
+html[data-color-mode="dark"] .proxy-health--quiet,
+html[data-color-mode="dark"] .proxy-health--unknown {
+  color: var(--color-text-secondary);
+}
+
+html[data-color-mode="dark"] .modern-navigation .proxy-health small {
+  color: var(--color-text-muted);
+}
+
+html[data-color-mode="dark"] .modern-navigation .proxy-health--quiet .proxy-health__text,
+html[data-color-mode="dark"] .modern-navigation .proxy-health--unknown .proxy-health__text {
+  color: var(--color-text-secondary) !important;
+}
+
+/* Keep the component's existing red disconnected and green connected tones. */
+
+/* Automation Monitor shared controls use base CSS defined in navigation-shell.css. */
+html[data-color-mode="dark"] .top-tabs {
+  background: var(--color-bg-card);
+  border-color: var(--color-border-subtle);
+}
+
+html[data-color-mode="dark"] .top-tabs__tab {
+  color: var(--color-text-secondary);
+}
+
+html[data-color-mode="dark"] .top-tabs__tab:hover {
+  background: var(--color-bg-subtle);
+  color: var(--color-primary-light);
+}
+
+html[data-color-mode="dark"] .top-tabs__tab--active {
+  color: var(--color-primary-light);
+}
+
+html[data-color-mode="dark"] .top-tabs__tab--active::after {
+  background: var(--color-primary-light);
+}
+
+html[data-color-mode="dark"] .top-tabs__tab-count {
+  background: var(--color-bg-alt);
+  color: var(--color-text-secondary);
+}
+
+html[data-color-mode="dark"] .task-monitor-container .stat-card + .stat-card::before {
+  background: var(--color-border-subtle);
+}
+
+html[data-color-mode="dark"] .task-monitor-container .stop-btn {
+  background: #44232d;
+  border-color: #804353;
+  color: #ffb3bf;
+}
+
+html[data-color-mode="dark"] .task-monitor-container .stop-btn:disabled {
+  background: var(--color-bg-subtle);
+  border-color: var(--color-border-subtle);
+  color: var(--color-text-muted);
+}
+
+html[data-color-mode="dark"] .task-monitor-container .expand-icon {
+  color: var(--color-text-secondary);
+}
+
+html[data-color-mode="dark"] .task-monitor-container .task-details {
+  background: var(--color-bg-subtle);
+}
+
+html[data-color-mode="dark"] .task-monitor-container .platform-badge {
+  background: var(--color-bg-alt);
+  border-color: var(--color-border-dark);
+  color: var(--color-text-base);
+}
+
+/* Evidence count badges and controls share the existing dark surface palette. */
+html[data-color-mode="dark"] .eviden-studio :is(.case-sidebar__count, .case-detail__gallery-count) {
+  background: var(--color-primary-bg);
+  border: 1px solid var(--color-primary-border);
+  color: var(--color-primary-light);
+}
+
+html[data-color-mode="dark"] .eviden-studio .case-detail__empty-gallery {
+  background: var(--color-bg-subtle);
+  border-color: var(--color-border-dark);
+}
+
+/* Settings section icons retain their existing platform-specific colors. */
+html[data-color-mode="dark"] .settings-page__heading-icon,
+html[data-color-mode="dark"] .settings-page__section-icon {
+  background: var(--color-primary-bg);
+  color: var(--color-primary-light);
+}
+
+html[data-color-mode="dark"] .settings-page__section--platform .settings-page__section-icon {
+  color: var(--color-primary-light);
+}
+
+html[data-color-mode="dark"] .settings-page__section--platform .settings-page__section-icon svg {
+  stroke: currentColor;
+}
+
+html[data-color-mode="dark"] .settings-page__platform-content .switch-platform-redesign__shell {
+  background: transparent;
+  border-color: transparent;
+}
+
+html[data-color-mode="dark"] .platform-select--switch .platform-select__icon {
+  background: #eef1f5;
+}

@@ -15,7 +15,6 @@ interface CaseSidebarProps {
   selectedCase: ProfileCase;
   onSelect: (newCase: ProfileCase) => void;
   isOpen: boolean;
-  onToggle: () => void;
   setFilter: (filter: CaseFilter) => void;
 }
 
@@ -25,7 +24,6 @@ function CaseSidebar({
   selectedCase,
   isOpen,
   onSelect,
-  onToggle,
   setFilter,
 }: CaseSidebarProps) {
   const { t } = useTranslation();
@@ -62,12 +60,6 @@ function CaseSidebar({
           </p>
         </div>
 
-        <IconButton
-          onClick={onToggle}
-          ariaLabel={t("collapseSidebar")}
-          className="case-sidebar__icon-button"
-          icon={<FaChevronLeft />}
-        />
       </header>
 
       <div className="case-sidebar__search-area">

@@ -28,6 +28,18 @@
   border-width: 0
 }
 
+@media (width > 760px) {
+  .eviden-studio .case-sidebar--closed {
+    width: clamp(230px, 30%, 330px);
+    border-width: 1px;
+    border-color: #e9e9f0;
+  }
+
+  .eviden-studio .case-detail__close-detail-button {
+    display: none;
+  }
+}
+
 .eviden-studio .case-sidebar__header {
   padding: 22px 17px 17px;
   gap: 10px
@@ -67,15 +79,6 @@
   border-radius: 99px;
   letter-spacing: 0;
   font-weight: 700
-}
-
-.eviden-studio .case-sidebar__icon-button {
-  height: 32px;
-  width: 32px;
-  border-radius: 9px;
-  background: #f7f7f9;
-  border: 1px solid #ebebf0;
-  flex-shrink: 0
 }
 
 .eviden-studio .case-sidebar__search-area {
@@ -374,8 +377,8 @@
   }
 
   .eviden-studio .case-sidebar--open {
-    width: 42%;
-    min-width: 145px
+    width: 36%;
+    min-width: 132px
   }
 
   .eviden-studio .case-sidebar__header {
@@ -431,8 +434,8 @@
 
 @media(max-width:420px) {
   .eviden-studio .case-sidebar--open {
-    width: 44%;
-    min-width: 125px
+    width: 40%;
+    min-width: 120px
   }
 
   .eviden-studio .case-detail__page-subtitle {
@@ -937,12 +940,12 @@
 .eviden-studio .case-detail__form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 15px 16px;
-  padding: 18px
+  gap: 12px 14px;
+  padding: 15px 16px
 }
 
 .eviden-studio .case-detail__form-field {
-  gap: 7px
+  gap: 6px
 }
 
 .eviden-studio .case-detail__field-label {
@@ -1039,7 +1042,7 @@
 
 .eviden-studio .case-detail__empty-gallery {
   grid-column: 1/-1;
-  min-height: 170px;
+  min-height: 120px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1131,13 +1134,15 @@
   flex: 1;
   min-height: 0;
   min-width: 0;
+  box-sizing: border-box;
+  padding-inline: 14px;
   overflow: hidden;
   background: #f5f6fa
 }
 
 .eviden-studio-page>.workspace-page-header {
   flex-shrink: 0;
-  padding: 24px 26px 12px
+  padding: 18px 0 12px
 }
 
 .eviden-studio-page>.eviden-studio {
@@ -1145,9 +1150,15 @@
   min-height: 0
 }
 
+@media (min-width: 761px) {
+  .eviden-studio-page > .eviden-studio {
+    margin-inline: 2px;
+  }
+}
+
 @media(max-width:720px) {
   .eviden-studio-page>.workspace-page-header {
-    padding: 18px 14px 10px
+    padding: 18px 0 10px
   }
 }
 
@@ -1178,22 +1189,6 @@
 .eviden-studio .case-sidebar__count {
   background: #fff0f3;
   color: #b90b2f;
-}
-
-.eviden-studio .case-sidebar__icon-button {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: #fff;
-  border: 1px solid #e6e8ef;
-  color: #667085;
-  transition: color .16s, background .16s, border-color .16s;
-}
-
-.eviden-studio .case-sidebar__icon-button:hover {
-  color: #b90b2f;
-  background: #fff5f7;
-  border-color: #f2cbd3;
 }
 
 .eviden-studio .case-sidebar__search-area {
@@ -1305,6 +1300,8 @@
   font-size: 13px;
   font-weight: 700;
   color: #242937;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .eviden-studio .case-sidebar-item__url {
@@ -1414,8 +1411,159 @@
 
 @media (prefers-reduced-motion: reduce) {
 
-  .eviden-studio .case-sidebar-item__button,
-  .eviden-studio .case-sidebar__icon-button {
+  .eviden-studio .case-sidebar-item__button {
     transition: none;
   }
+}
+
+/* Adaptive presentation continuation: use the existing sidebar state as a
+   single-pane switch where a side-by-side workspace would constrain controls. */
+.eviden-studio .case-detail {
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .eviden-studio-page {
+    padding-inline: 12px;
+  }
+
+  .eviden-studio {
+    gap: 0;
+    padding: 8px 0;
+  }
+
+  .eviden-studio .case-sidebar--open {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 auto;
+  }
+
+  .eviden-studio .case-sidebar--closed {
+    display: none;
+  }
+
+  .eviden-studio .case-sidebar--open + .case-detail {
+    display: none;
+  }
+
+  .eviden-studio .case-detail {
+    width: 100%;
+    max-width: 100%;
+    gap: 8px;
+  }
+
+  .eviden-studio .case-detail__information {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+  }
+
+  .eviden-studio .case-detail__input-shell,
+  .eviden-studio .case-detail__url-row {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .eviden-studio .case-detail__name-input,
+  .eviden-studio .case-detail__url-input,
+  .eviden-studio .case-detail__description-input {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .eviden-studio-page > .workspace-page-header {
+    padding: 18px 2px 6px;
+  }
+}
+
+@media (max-width: 600px) {
+  .eviden-studio .case-detail__gallery-heading {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .eviden-studio .case-detail__gallery-heading-copy {
+    min-width: 0;
+    flex: 1 1 12rem;
+  }
+
+  .eviden-studio .case-detail__gallery-add {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .eviden-studio .case-detail__form {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 10px;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .eviden-studio-page {
+    padding-inline: 8px;
+  }
+
+  .eviden-studio .case-detail__information {
+    padding: 9px;
+  }
+
+  .eviden-studio-page > .workspace-page-header {
+    padding: 18px 6px 4px;
+  }
+}
+
+.eviden-studio .case-detail__detail-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+
+.eviden-studio .case-detail__detail-heading {
+  min-width: 0;
+  flex: 1 1 auto;
+  margin: 0;
+  color: inherit;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -.025em;
+  line-height: 1.2;
+}
+
+.eviden-studio .case-detail__detail-heading-row .case-detail__close-detail-button {
+  flex: 0 0 36px;
+}
+
+/* Local icon rules follow the Evidence component styles and preserve invalid-field red. */
+html[data-color-mode="dark"] .eviden-studio .case-sidebar__search-area .case-sidebar__search-icon {
+  color: var(--color-text-secondary);
+}
+
+html[data-color-mode="dark"] .eviden-studio .case-detail__url-row .case-detail__url-icon:not(.case-detail__url-icon--invalid) {
+  color: var(--color-text-secondary);
+}
+
+/* Evidence Detail owns this scroll region; keep its scrollbar visible in Dark mode. */
+html[data-color-mode="dark"] .eviden-studio .case-detail.custom-scroll {
+  scrollbar-color: #63718a #1b2331;
+  scrollbar-width: thin;
+}
+
+html[data-color-mode="dark"] .eviden-studio .case-detail.custom-scroll::-webkit-scrollbar-track {
+  background: #1b2331;
+}
+
+html[data-color-mode="dark"] .eviden-studio .case-detail.custom-scroll::-webkit-scrollbar-thumb {
+  background: #63718a;
+}
+
+html[data-color-mode="dark"] .eviden-studio .case-detail.custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: #7c8ba4;
 }

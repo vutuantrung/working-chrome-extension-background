@@ -2,7 +2,7 @@
     width: 100%;
     max-width: 880px;
     margin: 0 auto;
-    padding: 24px 24px 44px;
+    padding: 18px 20px 32px;
     color: #172033;
     overflow: auto;
 }
@@ -11,7 +11,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 25px;
+    margin-bottom: 18px;
 }
 
 .settings-page__back {
@@ -42,14 +42,14 @@
 .settings-page__heading {
     display: flex;
     align-items: center;
-    gap: 15px;
-    margin-bottom: 27px;
+    gap: 12px;
+    margin-bottom: 20px;
 }
 
 .settings-page__heading-icon {
-    width: 52px;
-    height: 52px;
-    border-radius: 14px;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
     background: var(--color-primary-lighter, #fff1f3);
     color: var(--color-primary, #b90b2f);
     display: grid;
@@ -68,7 +68,7 @@
 .settings-page__heading p,
 .settings-page__section-title p {
     margin: 0;
-    color: #768297;
+    color: var(--color-text-secondary, #595959);
     font-size: 13px;
     line-height: 1.5;
 }
@@ -77,13 +77,13 @@
     border: 1px solid #e4e8ef;
     background: #fff;
     border-radius: 14px;
-    margin-bottom: 16px;
-    box-shadow: 0 4px 18px rgba(30, 43, 67, .035);
+    margin-bottom: 12px;
+    box-shadow: none;
     overflow: hidden;
 }
 
 .settings-page__section-title {
-    padding: 21px 23px 17px;
+    padding: 16px 18px 13px;
     display: flex;
     gap: 13px;
     align-items: center;
@@ -108,17 +108,17 @@
 }
 
 .settings-page__setting {
-    padding: 22px 23px;
+    padding: 17px 18px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 25px;
+    gap: 18px;
 }
 
 .settings-page__description {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 4px;
 }
 
 .settings-page__description strong {
@@ -127,7 +127,7 @@
 }
 
 .settings-page__description span {
-    color: #8190a2;
+    color: var(--color-text-secondary, #595959);
     font-size: 12px;
     line-height: 1.5;
 }
@@ -273,12 +273,12 @@ html[data-ui-reduced-motion="true"] *::after {
 
 @media (max-width: 540px) {
     .settings-page {
-        padding: 17px 14px 28px;
+        padding: 14px 12px 22px;
     }
 
     .settings-page__setting {
         flex-wrap: wrap;
-        gap: 15px;
+        gap: 10px;
     }
 
     .settings-page__footer {
@@ -292,7 +292,7 @@ html[data-ui-reduced-motion="true"] *::after {
 
 /* Platform management is part of Settings; suppress the old standalone page framing. */
 .settings-page__platform-content {
-    padding: 0px;
+    padding: 0 12px 14px;
     min-width: 0;
 }
 
@@ -310,14 +310,69 @@ html[data-ui-reduced-motion="true"] *::after {
     width: 100%;
     max-width: none;
     margin: 0;
+    padding: 0 12px;
+    box-sizing: border-box;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
 }
 
 .settings-page__platform-content .switch-platform-redesign__heading {
-    margin-top: 12px;
+    margin: 10px 0 12px;
+}
+
+.settings-page__platform-content .switch-platform-redesign__heading-icon {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+    border-radius: 10px;
+    font-size: 20px;
+}
+
+.settings-page__platform-content .switch-platform-redesign__heading h1 {
+    font-size: 18px;
+    line-height: 1.25;
+    letter-spacing: -.025em;
+    margin-bottom: 4px;
+}
+
+.settings-page__platform-content .switch-platform-redesign__step {
+    font-size: 11px;
+    color: var(--color-text-secondary, #595959);
+}
+
+.settings-page__platform-content .switch-platform-redesign__progress {
+    margin-bottom: 18px;
+}
+
+.settings-page__platform-content .switch-platform-redesign__section-heading > span:last-child {
+    min-width: 0;
+    flex: 0 1 auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: right;
+}
+
+.settings-page__platform-content .switch-platform-redesign__hint {
+    margin-top: 16px;
+    padding-top: 12px;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+    color: var(--color-text-secondary, #595959);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+html[data-color-mode="dark"] .settings-page__platform-content .switch-platform-redesign__shell {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
 }
 
 @media (max-width: 540px) {
     .settings-page__platform-content {
-        padding: 6px 10px 16px;
+        padding: 0 12px 12px;
     }
 }
